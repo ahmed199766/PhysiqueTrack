@@ -1,0 +1,44 @@
+
+workflows:
+  ios-testflight:
+    name: PhysiqueTrack TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    integrations:
+      app_store_connect: Codemagic
+
+    environment:
+      xcode: "26.6"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.physiquetrack.app
+
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          set -e
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"2\"/CURRENT_PROJECT_VERSION: \"$((PROJECT_BUILD_NUMBER + 100))\"/" project.yml
+          xcodegen generate
+
+      - name: Configure code signing
+        script: |
+          xcode-project use-profiles
+
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "PhysiqueTrack.xcodeproj" \
+            --scheme "PhysiqueTrack"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_app_store: false
