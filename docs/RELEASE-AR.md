@@ -33,10 +33,15 @@ Set-Clipboard -Value ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve
 
 ## شراء Pro
 
-- النوع **Non-Consumable**، الاسم **PhysiqueTrack Pro**، المعرّف `com.physiquetrack.app.pro.lifetime`.
-- السعر المقترح كبداية **4.99 دولار** في متجر الولايات المتحدة فقط بسعره المقابل الذي توفره Apple. شاشة الشراء تجيب السعر الفعلي من App Store حسب بلد المشتري. ماكو اشتراك أو فترة تجريبية.
-- فعّل اتفاقية التطبيقات المدفوعة وأكمل قسم الضرائب والبنك من حسابك. تأكد أن Apple تدعم تفاصيل بنك الاستلام الفعلية التي أعطاك إياها Payoneer.
-- أنشئ المنتج من **Monetization → In-App Purchases**، وأضف ترجمة الاسم والوصف بالعربي والإنكليزي. اختبر الشراء والاستعادة عبر Sandbox/TestFlight، ثم أرفق أول شراء مع نسخة التطبيق عند تقديمها للمراجعة. [تعليمات Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)
+أنشئ المنتجات الثلاثة في App Store Connect. الأسعار المقترحة للمتجر الأمريكي؛ التطبيق يعرض السعر المحلي من StoreKit.
+
+| المنتج | النوع | Product ID | السعر |
+| --- | --- | --- | --- |
+| شهري | Auto-Renewable Subscription (1 Month) | com.physiquetrack.app.pro.monthly | $2.99 |
+| سنوي | Auto-Renewable Subscription (1 Year) | com.physiquetrack.app.pro.yearly | $19.99 |
+| دائم | Non-Consumable | com.physiquetrack.app.pro.lifetime | $39.99 |
+
+ضع الشهري والسنوي في مجموعة اشتراك واحدة باسم PhysiqueTrack Pro وبنفس مستوى الخدمة. الشراء الدائم خارج المجموعة. فعّل اتفاقية التطبيقات المدفوعة وأكمل البنك والضرائب، وأضف الترجمة والأسعار والتوافر لكل منتج. اختبر الشراء والتجديد والانتهاء والاستعادة والاسترداد عبر Sandbox/TestFlight. عند تقديم التطبيق للمراجعة، أرفق المنتجات الجديدة حسب تعليمات Apple ووضّح القيمة المستمرة للاشتراكات. لا تنشر اشتراكاً قبل توفير قيمة مستمرة كافية.
 
 ## قبل تقديم التطبيق للمراجعة
 

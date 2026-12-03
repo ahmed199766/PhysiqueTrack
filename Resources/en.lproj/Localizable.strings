@@ -137,3 +137,12 @@
 "إنشاء فيديو" = "Create video";
 "مشاركة الفيديو" = "Share video";
 "فيديو التطور" = "Progress video";
+
+"شهري" = "Monthly";
+"سنوي" = "Yearly";
+"مدى الحياة" = "Lifetime";
+"يتجدد كل شهر" = "Renews every month";
+"يتجدد كل سنة" = "Renews every year";
+"دفعة واحدة فقط" = "One-time purchase";
+"تتجدد الاشتراكات تلقائياً حتى تلغيها. الشراء الدائم دفعة واحدة." = "Subscriptions renew automatically until canceled. Lifetime is a one-time purchase.";
+"إدارة الاشتراكات" = "Manage subscriptions";

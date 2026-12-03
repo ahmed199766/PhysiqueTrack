@@ -37,6 +37,13 @@ struct PhysiqueTrackApp: App {
                 }
             }
             .preferredColorScheme(preferredScheme)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    await pro.refreshEntitlement()
+                    do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { break }
+                }
+            }
             .onAppear {
                 if appLockEnabled && !isUnlocked {
                     authenticate()

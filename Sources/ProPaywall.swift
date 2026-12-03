@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 struct ProPaywall: View {
     @EnvironmentObject private var pro: ProAccess
@@ -14,25 +15,39 @@ struct ProPaywall: View {
                 Text("حوّل تقدمك إلى فيديو").font(.largeTitle.bold())
                 Label("فيديو MP4 من صور نفس الزاوية", systemImage: "film")
                 Label("طمس الوجه اختيارياً قبل المشاركة", systemImage: "person.crop.rectangle")
-                Text("فتح دائم للميزات بشراء مرة واحدة.")
-                    .foregroundStyle(.secondary)
                 if pro.unlocked {
                     Label("Pro مفعّل", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
-                } else if let product = pro.product {
-                    Button {
-                        Task { await pro.buy() }
-                    } label: {
-                        Text("فتح Pro بـ \(product.displayPrice)")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(pro.busy)
-                } else if pro.busy {
-                    ProgressView()
                 } else {
-                    Button("إعادة تحميل السعر") { Task { await pro.loadProduct() } }
+                    ForEach(pro.products, id: \.id) { product in
+                        Button {
+                            Task { await pro.buy(product) }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(planTitle(product)).font(.headline)
+                                    Text(planDetail(product)).font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(product.displayPrice).font(.title3.bold())
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(pro.busy)
+                    }
+                    if pro.busy {
+                        ProgressView()
+                    } else if pro.products.count < ProAccess.productIDs.count {
+                        Button("إعادة تحميل السعر") { Task { await pro.loadProduct() } }
+                    }
+                    Text("تتجدد الاشتراكات تلقائياً حتى تلغيها. الشراء الدائم دفعة واحدة.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
+                Link("إدارة الاشتراكات", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
                 if let notice = pro.notice {
                     Text(notice).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -50,7 +65,26 @@ struct ProPaywall: View {
                 Button("إغلاق") { dismiss() }
             }
         }
-        .task { await pro.loadProduct() }
+        .task {
+            await pro.refreshEntitlement()
+            await pro.loadProduct()
+        }
+    }
+
+    private func planTitle(_ product: Product) -> String {
+        switch product.id {
+        case ProAccess.monthlyID: return String(localized: "شهري")
+        case ProAccess.yearlyID: return String(localized: "سنوي")
+        default: return String(localized: "مدى الحياة")
+        }
+    }
+
+    private func planDetail(_ product: Product) -> String {
+        switch product.id {
+        case ProAccess.monthlyID: return String(localized: "يتجدد كل شهر")
+        case ProAccess.yearlyID: return String(localized: "يتجدد كل سنة")
+        default: return String(localized: "دفعة واحدة فقط")
+        }
     }
 }
 

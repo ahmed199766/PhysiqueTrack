@@ -4,10 +4,22 @@ import StoreKit
 
 @MainActor
 final class ProAccess: ObservableObject {
-    static let productID = "com.physiquetrack.app.pro.lifetime"
+    static let lifetimeID = "com.physiquetrack.app.pro.lifetime"
+    static let monthlyID = "com.physiquetrack.app.pro.monthly"
+    static let yearlyID = "com.physiquetrack.app.pro.yearly"
+    static let productIDs = [monthlyID, yearlyID, lifetimeID]
+
+    private static func validProduct(_ product: Product) -> Bool {
+        switch product.id {
+        case lifetimeID: return product.type == .nonConsumable
+        case monthlyID: return product.type == .autoRenewable && product.subscription?.subscriptionPeriod.unit == .month && product.subscription?.subscriptionPeriod.value == 1
+        case yearlyID: return product.type == .autoRenewable && product.subscription?.subscriptionPeriod.unit == .year && product.subscription?.subscriptionPeriod.value == 1
+        default: return false
+        }
+    }
 
     @Published private(set) var unlocked = false
-    @Published private(set) var product: Product?
+    @Published private(set) var products: [Product] = []
     @Published private(set) var busy = false
     @Published private(set) var notice: String?
     private var listener: Task<Void, Never>?
@@ -16,7 +28,7 @@ final class ProAccess: ObservableObject {
         listener = Task { [weak self] in
             for await update in StoreKit.Transaction.updates {
                 guard let self, case .verified(let transaction) = update,
-                      transaction.productID == Self.productID else { continue }
+                      Self.productIDs.contains(transaction.productID) else { continue }
                 await self.refreshEntitlement()
                 await transaction.finish()
             }
@@ -30,7 +42,7 @@ final class ProAccess: ObservableObject {
         var ownsPro = false
         for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let transaction) = result,
-               transaction.productID == Self.productID,
+               Self.productIDs.contains(transaction.productID),
                transaction.revocationDate == nil {
                 ownsPro = true
             }
@@ -39,20 +51,22 @@ final class ProAccess: ObservableObject {
     }
 
     func loadProduct() async {
-        guard product == nil, !busy else { return }
+        guard !busy else { return }
         busy = true
         notice = nil
         defer { busy = false }
         do {
-            product = try await Product.products(for: [Self.productID]).first { $0.type == .nonConsumable }
-            if product == nil { notice = String(localized: "الشراء غير متاح حالياً. حاول لاحقاً.") }
+            let available = try await Product.products(for: Self.productIDs).filter { Self.validProduct($0) }
+            products = Self.productIDs.compactMap { id in available.first { $0.id == id } }
+            if products.isEmpty { notice = String(localized: "الشراء غير متاح حالياً. حاول لاحقاً.") }
         } catch {
             notice = String(localized: "تعذّر تحميل بيانات المتجر. حاول مرة ثانية.")
         }
     }
 
-    func buy() async {
-        guard let product, !busy, !unlocked else { return }
+    func buy(_ product: Product) async {
+        await refreshEntitlement()
+        guard Self.validProduct(product), products.contains(where: { $0.id == product.id }), !busy, !unlocked else { return }
         busy = true
         notice = nil
         defer { busy = false }
