@@ -1,0 +1,12 @@
+PhysiqueTrack.xcodeproj/
+Resources/Info.plist
+DerivedData/
+Payload/
+*.ipa
+*.xcarchive/
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+*.key
+*.csr

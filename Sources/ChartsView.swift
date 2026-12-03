@@ -135,10 +135,10 @@ struct ChartsView: View {
         let avgW = weights.reduce(0, +) / Double(max(1, weights.count))
 
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            miniStat(title: "أقل وزن", value: "\(NumberParser.formatWeight(minW)) كغم", color: .green)
-            miniStat(title: "أعلى وزن", value: "\(NumberParser.formatWeight(maxW)) كغم", color: .orange)
-            miniStat(title: "المتوسط", value: "\(NumberParser.formatWeight(avgW)) كغم", color: .accentColor)
-            miniStat(title: "عدد التسجيلات", value: "\(chronological.count)", color: .cyan)
+            miniStat(title: String(localized: "أقل وزن"), value: String(localized: "\(NumberParser.formatWeight(minW)) كغم"), color: .green)
+            miniStat(title: String(localized: "أعلى وزن"), value: String(localized: "\(NumberParser.formatWeight(maxW)) كغم"), color: .orange)
+            miniStat(title: String(localized: "المتوسط"), value: String(localized: "\(NumberParser.formatWeight(avgW)) كغم"), color: .accentColor)
+            miniStat(title: String(localized: "عدد التسجيلات"), value: "\(chronological.count)", color: .cyan)
         }
     }
 

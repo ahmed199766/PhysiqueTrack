@@ -10,9 +10,9 @@ enum PhotoAngle: String, CaseIterable, Codable, Identifiable {
 
     var arabicTitle: String {
         switch self {
-        case .front: return "أمامي"
-        case .side: return "جانبي"
-        case .back: return "خلفي"
+        case .front: return String(localized: "أمامي")
+        case .side: return String(localized: "جانبي")
+        case .back: return String(localized: "خلفي")
         }
     }
 
@@ -56,9 +56,9 @@ enum AppThemeOption: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dark: return "داكن"
-        case .light: return "فاتح"
-        case .system: return "حسب النظام"
+        case .dark: return String(localized: "داكن")
+        case .light: return String(localized: "فاتح")
+        case .system: return String(localized: "حسب النظام")
         }
     }
 }

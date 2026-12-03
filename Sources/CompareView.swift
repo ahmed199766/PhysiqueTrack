@@ -7,8 +7,8 @@ enum CompareMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .sideBySide: return "جنباً إلى جنب"
-        case .slider: return "شريط السحب"
+        case .sideBySide: return String(localized: "جنباً إلى جنب")
+        case .slider: return String(localized: "شريط السحب")
         }
     }
 }
@@ -21,6 +21,7 @@ struct CompareView: View {
     @State private var beforeEntryId: UUID?
     @State private var afterEntryId: UUID?
     @State private var sliderPosition: CGFloat = 0.5
+    @State private var showTimelapse = false
 
     private var entriesWithAngle: [ProgressEntry] {
         store.sortedChronological.filter { $0.filename(for: selectedAngle) != nil }
@@ -36,7 +37,7 @@ struct CompareView: View {
 
     private static let shortDate: DateFormatter = {
         let df = DateFormatter()
-        df.locale = Locale(identifier: "ar")
+        df.locale = .autoupdatingCurrent
         df.dateStyle = .short
         return df
     }()
@@ -94,6 +95,18 @@ struct CompareView: View {
             }
             .navigationTitle("المقارنة")
             .onAppear(perform: syncDefaultSelection)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        showTimelapse = true
+                    } label: {
+                        Label("فيديو التطور", systemImage: "film")
+                    }
+                }
+            }
+            .sheet(isPresented: $showTimelapse) {
+                NavigationStack { TimelapseView(angle: selectedAngle) }
+            }
         }
     }
 
