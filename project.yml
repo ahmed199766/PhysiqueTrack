@@ -1,3 +1,4 @@
+
 name: PhysiqueTrack
 options:
   bundleIdPrefix: com.physiquetrack
@@ -41,4 +42,4 @@ targets:
         NSFaceIDUsageDescription: "يُستخدم Face ID لحماية صورك وبياناتك الخاصة داخل التطبيق."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.physiquetrack.app
+        PRODUCT_BUNDLE_IDENTIFIER: comphysiquetrackapp
