@@ -82,6 +82,7 @@ struct CompareView: View {
 
                         if let before = beforeEntry, let after = afterEntry {
                             deltaSummaryBar(before: before, after: after)
+                            BodyMeasurementSummary(entry: after, before: before)
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
@@ -213,20 +214,6 @@ struct CompareView: View {
             }
             .frame(maxWidth: .infinity)
 
-            if let bf1 = before.bodyFatPercent, let bf2 = after.bodyFatPercent {
-                let bfDiff = bf2 - bf1
-                let bfSign = bfDiff > 0 ? "+" : ""
-                Divider().frame(height: 28)
-                VStack(spacing: 2) {
-                    Text("فارق الدهون")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    Text("\(bfSign)\(String(format: "%.1f%%", bfDiff))")
-                        .font(.headline.monospacedDigit())
-                        .foregroundColor(.cyan)
-                }
-                .frame(maxWidth: .infinity)
-            }
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))

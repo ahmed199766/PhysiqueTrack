@@ -29,10 +29,14 @@ struct ProgressEntry: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var date: Date = Date()
     var weightKg: Double
+    // Legacy data retained for existing backups.
     var bodyFatPercent: Double?
+    var measurementsCm: [String: Double]? = nil
     var notes: String = ""
     /// Maps PhotoAngle.rawValue -> filename inside Documents/ProgressPhotos
     var photoFilenames: [String: String] = [:]
+
+    func measurement(_ site: BodyMeasurementSite) -> Double? { measurementsCm?[site.rawValue] }
 
     func filename(for angle: PhotoAngle) -> String? {
         photoFilenames[angle.rawValue]
@@ -97,6 +101,39 @@ extension UIImage {
         let renderer = UIGraphicsImageRenderer(size: newSize, format: format)
         return renderer.image { _ in
             self.draw(in: CGRect(origin: .zero, size: newSize))
+        }
+    }
+}
+
+
+enum BodyMeasurementUnit: String, CaseIterable, Identifiable {
+    case cm, inch = "in"
+    var id: String { rawValue }
+    var title: String {
+        self == .cm ? String(localized: "سنتيمتر (cm)") : String(localized: "إنش (in)")
+    }
+    func display(_ cm: Double) -> Double { self == .inch ? cm / 2.54 : cm }
+    func canonical(_ value: Double) -> Double { self == .inch ? value * 2.54 : value }
+    func formatted(_ cm: Double) -> String {
+        "\(display(cm).formatted(.number.precision(.fractionLength(0...2)))) \(rawValue)"
+    }
+}
+
+enum BodyMeasurementSite: String, CaseIterable, Identifiable {
+    case neck, chest, waist, hips, leftArm, rightArm, leftThigh, rightThigh, leftCalf, rightCalf
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .neck: return String(localized: "الرقبة")
+        case .chest: return String(localized: "الصدر")
+        case .waist: return String(localized: "الخصر")
+        case .hips: return String(localized: "الورك")
+        case .leftArm: return String(localized: "العضد الأيسر")
+        case .rightArm: return String(localized: "العضد الأيمن")
+        case .leftThigh: return String(localized: "الفخذ الأيسر")
+        case .rightThigh: return String(localized: "الفخذ الأيمن")
+        case .leftCalf: return String(localized: "ربلة الساق اليسرى")
+        case .rightCalf: return String(localized: "ربلة الساق اليمنى")
         }
     }
 }

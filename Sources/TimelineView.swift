@@ -2,6 +2,8 @@ import SwiftUI
 
 struct TimelineView: View {
     @EnvironmentObject private var store: DataStore
+    @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
+    private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var showingAddSheet = false
     @State private var selectedEntry: ProgressEntry?
 
@@ -68,9 +70,9 @@ struct TimelineView: View {
             )
 
             statCard(
-                title: "نسبة الدهون",
-                value: store.latestEntry?.bodyFatPercent.map { NumberParser.formatPercent($0) } ?? "—",
-                icon: "percent",
+                title: "الخصر",
+                value: store.latestEntry?.measurement(.waist).map { unit.formatted($0) } ?? "—",
+                icon: "ruler",
                 tint: .cyan
             )
         }
@@ -126,6 +128,9 @@ struct TimelineView: View {
 
 struct EntryRowCard: View {
     @EnvironmentObject private var store: DataStore
+    @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
+    private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
+
     let entry: ProgressEntry
 
     private static let dateFormatter: DateFormatter = {
@@ -141,10 +146,10 @@ struct EntryRowCard: View {
                 Text("\(NumberParser.formatWeight(entry.weightKg)) كغم")
                     .font(.title3.bold().monospacedDigit())
 
-                if let bf = entry.bodyFatPercent {
-                    Text("• دهون \(NumberParser.formatPercent(bf))")
-                        .font(.subheadline)
-                        .foregroundColor(.cyan)
+                if let waist = entry.measurement(.waist) {
+                    Text(unit.formatted(waist))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -226,17 +231,15 @@ struct EntryDetailView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("\(NumberParser.formatWeight(entry.weightKg)) كغم")
                                         .font(.largeTitle.bold().monospacedDigit())
-                                    if let bf = entry.bodyFatPercent {
-                                        Text("نسبة الدهون: \(NumberParser.formatPercent(bf))")
-                                            .font(.subheadline)
-                                            .foregroundColor(.cyan)
-                                    }
+
                                 }
                                 Spacer()
                                 Text(entry.date, style: .date)
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                             }
+
+                            BodyMeasurementSummary(entry: entry)
 
                             if !entry.notes.isEmpty {
                                 Text(entry.notes)

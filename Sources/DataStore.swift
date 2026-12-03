@@ -114,7 +114,7 @@ final class DataStore: ObservableObject {
     @discardableResult
     func addEntry(
         date: Date, weightKg: Double, bodyFatPercent: Double?,
-        notes: String, images: [PhotoAngle: UIImage]
+        measurementsCm: [String: Double] = [:], notes: String, images: [PhotoAngle: UIImage]
     ) -> Bool {
         var filenames: [String: String] = [:]
         do {
@@ -123,7 +123,7 @@ final class DataStore: ObservableObject {
                 filenames[angle.rawValue] = name
             }
             let entry = ProgressEntry(date: date, weightKg: weightKg, bodyFatPercent: bodyFatPercent,
-                notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), photoFilenames: filenames)
+                measurementsCm: measurementsCm, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), photoFilenames: filenames)
             try persistEntries((entries + [entry]).sorted { $0.date > $1.date })
             return true
         } catch {
@@ -135,7 +135,7 @@ final class DataStore: ObservableObject {
     @discardableResult
     func updateEntry(
         _ existing: ProgressEntry, date: Date, weightKg: Double,
-        bodyFatPercent: Double?, notes: String, updatedImages: [PhotoAngle: UIImage?]
+        bodyFatPercent: Double?, measurementsCm: [String: Double] = [:], notes: String, updatedImages: [PhotoAngle: UIImage?]
     ) -> Bool {
         guard let idx = entries.firstIndex(where: { $0.id == existing.id }) else { return false }
         var staged = entries
@@ -156,6 +156,7 @@ final class DataStore: ObservableObject {
             staged[idx].date = date
             staged[idx].weightKg = weightKg
             staged[idx].bodyFatPercent = bodyFatPercent
+            staged[idx].measurementsCm = measurementsCm
             staged[idx].notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             staged[idx].photoFilenames = filenames
             try persistEntries(staged.sorted { $0.date > $1.date })
@@ -249,7 +250,8 @@ final class DataStore: ObservableObject {
             for var entry in payload.entries {
                 if staged.contains(where: { $0.id == entry.id }) { continue }
                 guard entry.weightKg.isFinite, entry.weightKg > 0,
-                      entry.bodyFatPercent.map({ $0.isFinite && (0...100).contains($0) }) ?? true else {
+                      (entry.bodyFatPercent.map({ $0.isFinite && (0...100).contains($0) }) ?? true),
+                      (entry.measurementsCm?.values.allSatisfy({ $0.isFinite && $0 > 0 && $0 <= 500 }) ?? true) else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
                 var filenames: [String: String] = [:]

@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: DataStore
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
+    @AppStorage("bodyMeasurementUnit") private var measurementUnit = BodyMeasurementUnit.cm.rawValue
 
     @State private var alertMessage: String?
     @State private var showingPro = false
@@ -45,6 +46,12 @@ struct SettingsView: View {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
+                    }
+                }
+
+                Section("وحدات القياس") {
+                    Picker("وحدة قياسات الجسم", selection: $measurementUnit) {
+                        ForEach(BodyMeasurementUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                     }
                 }
 

@@ -6,10 +6,13 @@ struct ChartsView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var weightColor: Color { colorScheme == .dark ? .accentColor : Color(red: 0.02, green: 0.40, blue: 0.29) }
-    private var fatColor: Color { colorScheme == .dark ? .cyan : Color(red: 0.02, green: 0.34, blue: 0.52) }
+    private var measurementColor: Color { colorScheme == .dark ? .cyan : Color(red: 0.02, green: 0.34, blue: 0.52) }
 
     @EnvironmentObject private var pro: ProAccess
     @State private var period: Int = 0
+    @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
+    private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
+    @State private var selectedSite: BodyMeasurementSite = .waist
     @State private var showPro = false
     @State private var showReport = false
 
@@ -21,8 +24,8 @@ struct ChartsView: View {
         return store.sortedChronological.filter { $0.date >= cutoff }
     }
 
-    private var bodyFatEntries: [ProgressEntry] {
-        chronological.filter { $0.bodyFatPercent != nil }
+    private var measurementEntries: [ProgressEntry] {
+        chronological.filter { $0.measurement(selectedSite) != nil }
     }
 
     private var weightBounds: ClosedRange<Double> {
@@ -32,11 +35,10 @@ struct ChartsView: View {
         return max(0, minW)...maxW
     }
 
-    private var bodyFatBounds: ClosedRange<Double> {
-        let vals = bodyFatEntries.compactMap { $0.bodyFatPercent }
-        let minV = (vals.min() ?? 10) - 1.5
-        let maxV = (vals.max() ?? 20) + 1.5
-        return max(0, minV)...maxV
+    private var measurementBounds: ClosedRange<Double> {
+        let values = measurementEntries.compactMap { $0.measurement(selectedSite).map { unit.display($0) } }
+        let pad = unit == .inch ? 0.5 : 1.5
+        return max(0, (values.min() ?? 0) - pad)...((values.max() ?? 10) + pad)
     }
 
     var body: some View {
@@ -71,9 +73,7 @@ struct ChartsView: View {
                     } else {
                         weightChartCard
                         statsGrid
-                        if bodyFatEntries.count >= 2 {
-                            bodyFatChartCard
-                        }
+                        measurementChartCard
                     }
                 }
                 .padding()
@@ -138,32 +138,33 @@ struct ChartsView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private var bodyFatChartCard: some View {
+    private var measurementChartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("تغيّر نسبة الدهون (%)")
-                .font(.headline)
-
-            Chart(bodyFatEntries) { entry in
-                if let bf = entry.bodyFatPercent {
-                    LineMark(
-                        x: .value("التاريخ", entry.date),
-                        y: .value("الدهون", bf)
-                    )
-                    .foregroundStyle(fatColor)
-                    .lineStyle(StrokeStyle(lineWidth: 3))
-                    .interpolationMethod(.catmullRom)
-
-                    PointMark(
-                        x: .value("التاريخ", entry.date),
-                        y: .value("الدهون", bf)
-                    )
-                    .foregroundStyle(Color.primary)
-                    .symbolSize(80)
+            Text("تطور قياسات الجسم").font(.headline)
+            Picker("القياس", selection: $selectedSite) {
+                ForEach(BodyMeasurementSite.allCases) { site in Text(site.title).tag(site) }
+            }.pickerStyle(.menu)
+            Text(unit.title).font(.caption).foregroundStyle(.secondary)
+            if measurementEntries.isEmpty {
+                Text("لا توجد قياسات مسجلة لهذا الجزء بعد.").foregroundStyle(.secondary)
+            } else {
+                Chart(measurementEntries) { entry in
+                    if let cm = entry.measurement(selectedSite) {
+                        LineMark(x: .value("التاريخ", entry.date), y: .value(selectedSite.title, unit.display(cm)))
+                            .foregroundStyle(measurementColor).lineStyle(StrokeStyle(lineWidth: 3))
+                        PointMark(x: .value("التاريخ", entry.date), y: .value(selectedSite.title, unit.display(cm)))
+                            .foregroundStyle(Color.primary).symbolSize(80)
+                    }
+                }
+                .chartYScale(domain: measurementBounds)
+                .frame(height: 200)
+                .environment(\.layoutDirection, .leftToRight)
+                if let first = measurementEntries.first?.measurement(selectedSite),
+                   let last = measurementEntries.last?.measurement(selectedSite), measurementEntries.count > 1 {
+                    Text(String(localized: "التغير") + ": " + (last > first ? "+" : "") + unit.formatted(last - first))
+                        .font(.subheadline.monospacedDigit())
                 }
             }
-            .chartYScale(domain: bodyFatBounds)
-            .frame(height: 200)
-            .environment(\.layoutDirection, .leftToRight)
         }
         .padding()
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
