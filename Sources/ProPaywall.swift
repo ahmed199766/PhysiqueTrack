@@ -23,6 +23,28 @@ struct ProPaywall: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
                 .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 24))
+                #if PHYSIQUE_BETA_PREVIEW
+                if pro.betaPreviewAvailable {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("نسخة اختبار داخلية فقط", systemImage: "hammer")
+                            .font(.headline)
+                        Text("هذا الوضع يفتح الميزات للتجربة دون شراء ولا يحاكي عملية الدفع.")
+                            .font(.footnote)
+                        Button {
+                            Task { await pro.setBetaPreview(!pro.betaPreviewEnabled) }
+                        } label: {
+                            Text(pro.betaPreviewEnabled ? "إيقاف تجربة Pro" : "تجربة Pro بدون شراء")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(12)
+                    .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                    Text("وضع الاختبار غير متاح حتى يتم التحقق من بيئة Sandbox.")
+                        .font(.footnote)
+                }
+                #endif
                 if pro.unlocked {
                     Label("Pro مفعّل", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
@@ -74,6 +96,9 @@ struct ProPaywall: View {
             }
         }
         .task {
+            #if PHYSIQUE_BETA_PREVIEW
+            await pro.checkBetaPreview()
+            #endif
             await pro.refreshEntitlement()
             await pro.loadProduct()
         }

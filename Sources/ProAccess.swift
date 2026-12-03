@@ -19,6 +19,31 @@ final class ProAccess: ObservableObject {
     }
 
     @Published private(set) var unlocked = false
+    #if PHYSIQUE_BETA_PREVIEW
+    @Published private(set) var betaPreviewAvailable = false
+    @Published private(set) var betaPreviewEnabled = false
+
+    func checkBetaPreview() async {
+        do {
+            let result = try await AppTransaction.shared
+            if case .verified(let transaction) = result, transaction.environment == .sandbox {
+                betaPreviewAvailable = true
+            } else {
+                betaPreviewAvailable = false
+                betaPreviewEnabled = false
+            }
+        } catch {
+            betaPreviewAvailable = false
+            betaPreviewEnabled = false
+        }
+    }
+
+    func setBetaPreview(_ enabled: Bool) async {
+        await checkBetaPreview()
+        betaPreviewEnabled = enabled && betaPreviewAvailable
+        await refreshEntitlement()
+    }
+    #endif
     @Published private(set) var products: [Product] = []
     @Published private(set) var busy = false
     @Published private(set) var notice: String?
@@ -47,7 +72,11 @@ final class ProAccess: ObservableObject {
                 ownsPro = true
             }
         }
+        #if PHYSIQUE_BETA_PREVIEW
+        unlocked = ownsPro || (betaPreviewEnabled && betaPreviewAvailable)
+        #else
         unlocked = ownsPro
+        #endif
     }
 
     func loadProduct() async {

@@ -206,3 +206,9 @@
 "تغيير لغة التطبيق من إعدادات الآيفون" = "Change app language in iPhone Settings";
 
 "بعض خطط الشراء غير متاحة من المتجر." = "Some purchase plans are unavailable from the store.";
+
+"نسخة اختبار داخلية فقط" = "Internal test build only";
+"هذا الوضع يفتح الميزات للتجربة دون شراء ولا يحاكي عملية الدفع." = "Preview features without purchasing. This does not test the payment flow.";
+"إيقاف تجربة Pro" = "Disable Pro preview";
+"تجربة Pro بدون شراء" = "Preview Pro without purchase";
+"وضع الاختبار غير متاح حتى يتم التحقق من بيئة Sandbox." = "Preview is unavailable until the sandbox environment is verified.";

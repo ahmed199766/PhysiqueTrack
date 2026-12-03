@@ -1,0 +1,3 @@
+# Internal Pro preview — not for release
+
+This branch is for the developer's internal TestFlight testing only. It adds a non-persistent opt-in preview after successful verified StoreKit AppTransaction sandbox verification. The Xcode export requires the internal-testing-only key and fails if the installed Xcode does not advertise it. Never merge this branch into the release branch or submit its build for App Review. The regular feature/physiquetrack-1.1 branch retains normal StoreKit entitlements and has the chart contrast fix. Actual purchases still require App Store Connect product setup and active agreements. Disable preview before testing real StoreKit transactions.

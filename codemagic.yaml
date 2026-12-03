@@ -1,7 +1,7 @@
 
 workflows:
   ios-testflight:
-    name: PhysiqueTrack TestFlight
+    name: PhysiqueTrack Internal Pro Preview
     instance_type: mac_mini_m2
     max_build_duration: 60
 
@@ -41,9 +41,13 @@ workflows:
             -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
             archive 2>&1 | tee "$CM_BUILD_DIR/codemagic_output/logs/archive.log"
 
-      - name: Export signed IPA
+      - name: Export internal testing only IPA
         script: |
           set -eo pipefail
+          xcodebuild -help > /tmp/pt-xcode-help.txt 2>&1
+          grep -q 'testFlightInternalTestingOnly' /tmp/pt-xcode-help.txt
+          /usr/libexec/PlistBuddy -c "Set :testFlightInternalTestingOnly true" "$HOME/export_options.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :testFlightInternalTestingOnly bool true" "$HOME/export_options.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
           xcodebuild \
             -exportArchive \
             -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
