@@ -229,3 +229,9 @@
 "وحدة الوزن" = "Unidad de peso";
 "تغيّر الوزن" = "Cambio de peso";
 "المتبقي" = "Restante";
+
+"نسخة اختبار داخلية فقط" = "Solo versión de prueba interna";
+"هذا الوضع يفتح الميزات للتجربة دون شراء ولا يحاكي عملية الدفع." = "Prueba las funciones sin comprar. No simula el pago.";
+"إيقاف تجربة Pro" = "Desactivar prueba de Pro";
+"تجربة Pro بدون شراء" = "Probar Pro sin comprar";
+"وضع الاختبار غير متاح حتى يتم التحقق من بيئة Sandbox." = "El modo de prueba requiere verificar Sandbox.";
