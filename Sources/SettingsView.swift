@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import LocalAuthentication
+import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var store: DataStore
@@ -37,6 +38,14 @@ struct SettingsView: View {
                 Section("أهداف وتذكيرات") {
                     NavigationLink("الوزن المستهدف") { WeightGoalEditor() }
                     NavigationLink("تذكير أسبوعي") { ReminderSettingsView() }
+                }
+
+                Section("اللغة") {
+                    Button("تغيير لغة التطبيق من إعدادات الآيفون") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
                 }
 
                 Section("المظهر") {

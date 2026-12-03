@@ -220,24 +220,30 @@ struct AddEditEntryView: View {
         if let existing = editingEntry {
             var updates: [PhotoAngle: UIImage?] = [:]
             for angle in modifiedAngles {
-                updates[angle] = images[angle]
+                updates[angle] = .some(images[angle])
             }
-            store.updateEntry(
+            guard store.updateEntry(
                 existing,
                 date: date,
                 weightKg: weight,
                 bodyFatPercent: bodyFat,
                 notes: notes,
                 updatedImages: updates
-            )
+            ) else {
+                errorMessage = String(localized: "تعذّر حفظ التسجيل. حاول مجدداً.")
+                return
+            }
         } else {
-            store.addEntry(
+            guard store.addEntry(
                 date: date,
                 weightKg: weight,
                 bodyFatPercent: bodyFat,
                 notes: notes,
                 images: images
-            )
+            ) else {
+                errorMessage = String(localized: "تعذّر حفظ التسجيل. حاول مجدداً.")
+                return
+            }
         }
         dismiss()
     }

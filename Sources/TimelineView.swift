@@ -209,6 +209,7 @@ struct EntryDetailView: View {
     let entryId: UUID
     @State private var showingEdit = false
     @State private var showingDeleteConfirm = false
+    @State private var deleteFailed = false
     @State private var zoomedImage: UIImage?
 
     private var entry: ProgressEntry? {
@@ -278,8 +279,7 @@ struct EntryDetailView: View {
                     }
                     .confirmationDialog("هل أنت متأكد من حذف هذا التسجيل وصوره؟", isPresented: $showingDeleteConfirm, titleVisibility: .visible) {
                         Button("حذف نهائياً", role: .destructive) {
-                            store.deleteEntry(entry)
-                            dismiss()
+                            if store.deleteEntry(entry) { dismiss() } else { deleteFailed = true }
                         }
                         Button("إلغاء", role: .cancel) {}
                     }
@@ -287,6 +287,9 @@ struct EntryDetailView: View {
                     Text("التسجيل غير موجود")
                         .foregroundColor(.secondary)
                 }
+            }
+            .alert("تعذّر حذف التسجيل. حاول مجدداً.", isPresented: $deleteFailed) {
+                Button("حسناً", role: .cancel) {}
             }
             .navigationTitle("تفاصيل التسجيل")
             .navigationBarTitleDisplayMode(.inline)

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class DataStore: ObservableObject {
     @Published private(set) var entries: [ProgressEntry] = []
+    private var storageReady = false
 
     private let fileManager = FileManager.default
     private var documentsURL: URL {
@@ -31,30 +32,31 @@ final class DataStore: ObservableObject {
     }
 
     func loadEntries() {
-        guard let data = try? Data(contentsOf: entriesFileURL) else {
+        if !fileManager.fileExists(atPath: entriesFileURL.path) {
             entries = []
+            storageReady = true
             return
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let decoded = try? decoder.decode([ProgressEntry].self, from: data) {
-            entries = decoded.sorted { $0.date > $1.date }
+        guard let data = try? Data(contentsOf: entriesFileURL),
+              let decoded = try? decoder.decode([ProgressEntry].self, from: data) else {
+            storageReady = false
+            return
         }
+        entries = decoded.sorted { $0.date > $1.date }
+        storageReady = true
     }
 
-    private func persistEntries() {
+    private func persistEntries(_ staged: [ProgressEntry]) throws {
+        guard storageReady else { throw CocoaError(.fileWriteUnknown) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .prettyPrinted
         encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(entries) {
-            do {
-                try data.write(to: entriesFileURL, options: [.atomic, .completeFileProtection])
-                protectLocalData()
-                refreshAutomaticBackup()
-            } catch {
-                // Leave the previous on-disk data intact on failure.
-            }
-        }
+        try encoder.encode(staged).write(to: entriesFileURL, options: [.atomic, .completeFileProtection])
+        entries = staged
+        protectLocalData()
+        refreshAutomaticBackup()
     }
 
     @Published private(set) var automaticBackupError: String?
@@ -109,69 +111,70 @@ final class DataStore: ObservableObject {
 
     // MARK: - Entry CRUD
 
+    @discardableResult
     func addEntry(
-        date: Date,
-        weightKg: Double,
-        bodyFatPercent: Double?,
-        notes: String,
-        images: [PhotoAngle: UIImage]
-    ) {
+        date: Date, weightKg: Double, bodyFatPercent: Double?,
+        notes: String, images: [PhotoAngle: UIImage]
+    ) -> Bool {
         var filenames: [String: String] = [:]
-        for (angle, img) in images {
-            if let name = saveImage(img) {
+        do {
+            for (angle, img) in images {
+                guard let name = saveImage(img) else { throw CocoaError(.fileWriteUnknown) }
                 filenames[angle.rawValue] = name
             }
+            let entry = ProgressEntry(date: date, weightKg: weightKg, bodyFatPercent: bodyFatPercent,
+                notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), photoFilenames: filenames)
+            try persistEntries((entries + [entry]).sorted { $0.date > $1.date })
+            return true
+        } catch {
+            for name in filenames.values { deleteImage(filename: name) }
+            return false
         }
-        let entry = ProgressEntry(
-            date: date,
-            weightKg: weightKg,
-            bodyFatPercent: bodyFatPercent,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-            photoFilenames: filenames
-        )
-        entries.append(entry)
-        entries.sort { $0.date > $1.date }
-        persistEntries()
     }
 
+    @discardableResult
     func updateEntry(
-        _ existing: ProgressEntry,
-        date: Date,
-        weightKg: Double,
-        bodyFatPercent: Double?,
-        notes: String,
-        updatedImages: [PhotoAngle: UIImage?]
-    ) {
-        guard let idx = entries.firstIndex(where: { $0.id == existing.id }) else { return }
-        var filenames = existing.photoFilenames
-
-        for angle in PhotoAngle.allCases {
-            if let maybeImage = updatedImages[angle] {
-                if let oldName = filenames[angle.rawValue] {
-                    deleteImage(filename: oldName)
-                    filenames.removeValue(forKey: angle.rawValue)
-                }
-                if let newImg = maybeImage, let savedName = saveImage(newImg) {
-                    filenames[angle.rawValue] = savedName
+        _ existing: ProgressEntry, date: Date, weightKg: Double,
+        bodyFatPercent: Double?, notes: String, updatedImages: [PhotoAngle: UIImage?]
+    ) -> Bool {
+        guard let idx = entries.firstIndex(where: { $0.id == existing.id }) else { return false }
+        var staged = entries
+        var filenames = staged[idx].photoFilenames
+        var created: [String] = []
+        var replaced: [String] = []
+        do {
+            for angle in PhotoAngle.allCases {
+                if let maybeImage = updatedImages[angle] {
+                    if let old = filenames.removeValue(forKey: angle.rawValue) { replaced.append(old) }
+                    if let image = maybeImage {
+                        guard let name = saveImage(image) else { throw CocoaError(.fileWriteUnknown) }
+                        filenames[angle.rawValue] = name
+                        created.append(name)
+                    }
                 }
             }
+            staged[idx].date = date
+            staged[idx].weightKg = weightKg
+            staged[idx].bodyFatPercent = bodyFatPercent
+            staged[idx].notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            staged[idx].photoFilenames = filenames
+            try persistEntries(staged.sorted { $0.date > $1.date })
+            for name in replaced { deleteImage(filename: name) }
+            return true
+        } catch {
+            for name in created { deleteImage(filename: name) }
+            return false
         }
-
-        entries[idx].date = date
-        entries[idx].weightKg = weightKg
-        entries[idx].bodyFatPercent = bodyFatPercent
-        entries[idx].notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        entries[idx].photoFilenames = filenames
-        entries.sort { $0.date > $1.date }
-        persistEntries()
     }
 
-    func deleteEntry(_ entry: ProgressEntry) {
-        for filename in entry.photoFilenames.values {
-            deleteImage(filename: filename)
-        }
-        entries.removeAll { $0.id == entry.id }
-        persistEntries()
+    @discardableResult
+    func deleteEntry(_ entry: ProgressEntry) -> Bool {
+        guard let current = entries.first(where: { $0.id == entry.id }) else { return false }
+        do {
+            try persistEntries(entries.filter { $0.id != entry.id })
+            for filename in current.photoFilenames.values { deleteImage(filename: filename) }
+            return true
+        } catch { return false }
     }
 
     // MARK: - Helpers & Stats
@@ -216,6 +219,7 @@ final class DataStore: ObservableObject {
     // MARK: - Backup & Restore
 
     func createBackupData() throws -> Data {
+        guard storageReady else { throw CocoaError(.fileReadCorruptFile) }
         var imagesMap: [String: String] = [:]
         for entry in entries {
             for filename in entry.photoFilenames.values {
@@ -231,6 +235,7 @@ final class DataStore: ObservableObject {
     }
 
     func importBackupData(_ data: Data) throws -> Int {
+        guard storageReady else { throw CocoaError(.fileReadCorruptFile) }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let payload = try decoder.decode(BackupPayload.self, from: data)

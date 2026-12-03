@@ -199,3 +199,8 @@
 "الاستيراد يضيف التسجيلات المفقودة ولا يستبدل التسجيلات الحالية." = "Import adds missing entries and does not overwrite existing ones.";
 "النسخ التلقائية تبقى على الجهاز. النسخ اليدوية الجديدة مشفرة بعبارة مرور. لا تحفظ معلومات الصحة الشخصية على iCloud." = "Automatic backups stay on-device. New manual backups are passphrase-encrypted. Do not store personal health information in iCloud.";
 
+
+"تعذّر حفظ التسجيل. حاول مجدداً." = "Could not save the entry. Try again.";
+"تعذّر حذف التسجيل. حاول مجدداً." = "Could not delete the entry. Try again.";
+"اللغة" = "Language";
+"تغيير لغة التطبيق من إعدادات الآيفون" = "Change app language in iPhone Settings";
