@@ -204,3 +204,5 @@
 "تعذّر حذف التسجيل. حاول مجدداً." = "Could not delete the entry. Try again.";
 "اللغة" = "Language";
 "تغيير لغة التطبيق من إعدادات الآيفون" = "Change app language in iPhone Settings";
+
+"بعض خطط الشراء غير متاحة من المتجر." = "Some purchase plans are unavailable from the store.";

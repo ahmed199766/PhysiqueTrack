@@ -3,6 +3,10 @@ import Charts
 
 struct ChartsView: View {
     @EnvironmentObject private var store: DataStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var weightColor: Color { colorScheme == .dark ? .accentColor : Color(red: 0.02, green: 0.40, blue: 0.29) }
+    private var fatColor: Color { colorScheme == .dark ? .cyan : Color(red: 0.02, green: 0.34, blue: 0.52) }
 
     @EnvironmentObject private var pro: ProAccess
     @State private var period: Int = 0
@@ -104,7 +108,7 @@ struct ChartsView: View {
                 )
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.02)],
+                        colors: [weightColor.opacity(0.35), weightColor.opacity(0.02)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -115,7 +119,7 @@ struct ChartsView: View {
                     x: .value("التاريخ", entry.date),
                     y: .value("الوزن", entry.weightKg)
                 )
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(weightColor)
                 .lineStyle(StrokeStyle(lineWidth: 3))
                 .interpolationMethod(.catmullRom)
 
@@ -123,8 +127,8 @@ struct ChartsView: View {
                     x: .value("التاريخ", entry.date),
                     y: .value("الوزن", entry.weightKg)
                 )
-                .foregroundStyle(Color.white)
-                .symbolSize(36)
+                .foregroundStyle(Color.primary)
+                .symbolSize(80)
             }
             .chartYScale(domain: weightBounds)
             .frame(height: 230)
@@ -145,7 +149,7 @@ struct ChartsView: View {
                         x: .value("التاريخ", entry.date),
                         y: .value("الدهون", bf)
                     )
-                    .foregroundStyle(Color.cyan)
+                    .foregroundStyle(fatColor)
                     .lineStyle(StrokeStyle(lineWidth: 3))
                     .interpolationMethod(.catmullRom)
 
@@ -153,8 +157,8 @@ struct ChartsView: View {
                         x: .value("التاريخ", entry.date),
                         y: .value("الدهون", bf)
                     )
-                    .foregroundStyle(Color.cyan)
-                    .symbolSize(36)
+                    .foregroundStyle(Color.primary)
+                    .symbolSize(80)
                 }
             }
             .chartYScale(domain: bodyFatBounds)

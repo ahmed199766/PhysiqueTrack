@@ -58,7 +58,10 @@ final class ProAccess: ObservableObject {
         do {
             let available = try await Product.products(for: Self.productIDs).filter { Self.validProduct($0) }
             products = Self.productIDs.compactMap { id in available.first { $0.id == id } }
-            if products.isEmpty { notice = String(localized: "الشراء غير متاح حالياً. حاول لاحقاً.") }
+            if products.count < Self.productIDs.count {
+                let missing = Self.productIDs.filter { id in !products.contains(where: { $0.id == id }) }
+                notice = String(localized: "بعض خطط الشراء غير متاحة من المتجر.") + "\n" + missing.joined(separator: "\n")
+            }
         } catch {
             notice = String(localized: "تعذّر تحميل بيانات المتجر. حاول مرة ثانية.")
         }
