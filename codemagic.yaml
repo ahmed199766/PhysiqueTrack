@@ -12,7 +12,7 @@ workflows:
       xcode: "26.6"
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.physiquetrack.app
+        bundle_identifier: comphysiquetrackapp
 
     scripts:
       - name: Generate Xcode project
