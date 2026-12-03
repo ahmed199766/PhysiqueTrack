@@ -28,14 +28,31 @@ workflows:
         script: |
           xcode-project use-profiles
 
-      - name: Build signed IPA
+      - name: Archive application
         script: |
-          xcode-project build-ipa \
-            --project "PhysiqueTrack.xcodeproj" \
-            --scheme "PhysiqueTrack"
+          set -eo pipefail
+          mkdir -p build/logs
+          xcodebuild \
+            -project PhysiqueTrack.xcodeproj \
+            -scheme PhysiqueTrack \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/PhysiqueTrack.xcarchive" \
+            archive 2>&1 | tee build/logs/archive.log
+
+      - name: Export signed IPA
+        script: |
+          set -eo pipefail
+          xcodebuild \
+            -exportArchive \
+            -archivePath "$CM_BUILD_DIR/build/PhysiqueTrack.xcarchive" \
+            -exportPath "$CM_BUILD_DIR/build/ios/ipa" \
+            -exportOptionsPlist "$HOME/export_options.plist" \
+            2>&1 | tee build/logs/export.log
 
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/logs/*.log
       - /tmp/xcodebuild_logs/*.log
 
     publishing:
