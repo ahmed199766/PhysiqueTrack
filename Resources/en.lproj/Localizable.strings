@@ -179,3 +179,23 @@
 "التاريخ / الوزن / نسبة الدهون" = "Date / Weight / Body fat";
 "الصورة تتضمن صور جسمك دون طمس تلقائي. راجعها قبل حفظها أو مشاركتها." = "The image includes your photos without automatic blur. Review before saving or sharing.";
 "حفظ صورة المقارنة" = "Save comparison image";
+
+"استخدم عبارة مرور من 12 حرفاً على الأقل." = "Use a passphrase of at least 12 characters.";
+"عبارة المرور غير صحيحة أو النسخة تالفة." = "Incorrect passphrase or damaged backup.";
+"تعذّر الوصول إلى مفتاح النسخة المحلية." = "Could not access the local backup key.";
+"تصدير نسخة احتياطية مشفرة" = "Export encrypted backup";
+"عبارة المرور" = "Passphrase";
+"تأكيد عبارة المرور" = "Confirm passphrase";
+"احتفظ بعبارة المرور خارج التطبيق. لا يمكننا استعادتها." = "Keep your passphrase outside the app. It cannot be recovered.";
+"اختيار ملف" = "Choose file";
+"فك التشفير والاستيراد" = "Decrypt and import";
+"النسخ القديمة غير المشفرة مدعومة. الاستيراد يضيف التسجيلات الجديدة فقط." = "Legacy unencrypted backups are supported. Import only adds new entries.";
+"النسخ التلقائي المحلي" = "Automatic local backup";
+"حفظ تلقائي على الجهاز" = "Automatic on-device backup";
+"نسخة مشفرة على هذا الجهاز فقط بعد كل حفظ. حذف التطبيق يحذفها أيضاً؛ صدّر نسخة منفصلة للنقل." = "An encrypted copy on this device after each save. Deleting the app also deletes it; export a separate copy for transfer.";
+"آخر نسخة" = "Last backup";
+"إنشاء نسخة الآن" = "Back up now";
+"استعادة النسخة المحلية" = "Restore local backup";
+"الاستيراد يضيف التسجيلات المفقودة ولا يستبدل التسجيلات الحالية." = "Import adds missing entries and does not overwrite existing ones.";
+"النسخ التلقائية تبقى على الجهاز. النسخ اليدوية الجديدة مشفرة بعبارة مرور. لا تحفظ معلومات الصحة الشخصية على iCloud." = "Automatic backups stay on-device. New manual backups are passphrase-encrypted. Do not store personal health information in iCloud.";
+

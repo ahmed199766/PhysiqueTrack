@@ -21,6 +21,7 @@ final class DataStore: ObservableObject {
     init() {
         ensurePhotosDirectory()
         loadEntries()
+        protectLocalData()
     }
 
     private func ensurePhotosDirectory() {
@@ -46,7 +47,35 @@ final class DataStore: ObservableObject {
         encoder.outputFormatting = .prettyPrinted
         encoder.dateEncodingStrategy = .iso8601
         if let data = try? encoder.encode(entries) {
-            try? data.write(to: entriesFileURL, options: .atomic)
+            do {
+                try data.write(to: entriesFileURL, options: [.atomic, .completeFileProtection])
+                protectLocalData()
+                refreshAutomaticBackup()
+            } catch {
+                // Leave the previous on-disk data intact on failure.
+            }
+        }
+    }
+
+    @Published private(set) var automaticBackupError: String?
+    @Published private(set) var lastAutomaticBackup: Date?
+
+    private func protectLocalData() {
+        for var url in [photosDirectoryURL, entriesFileURL] where fileManager.fileExists(atPath: url.path) {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
+        }
+    }
+
+    func refreshAutomaticBackup() {
+        guard LocalBackupVault.isEnabled else { return }
+        do {
+            try LocalBackupVault.save(createBackupData())
+            lastAutomaticBackup = Date()
+            automaticBackupError = nil
+        } catch {
+            automaticBackupError = error.localizedDescription
         }
     }
 
@@ -59,7 +88,7 @@ final class DataStore: ObservableObject {
         let filename = "\(UUID().uuidString).jpg"
         let url = photosDirectoryURL.appendingPathComponent(filename)
         do {
-            try jpegData.write(to: url, options: .atomic)
+            try jpegData.write(to: url, options: [.atomic, .completeFileProtection])
             return filename
         } catch {
             return nil
@@ -191,9 +220,8 @@ final class DataStore: ObservableObject {
         for entry in entries {
             for filename in entry.photoFilenames.values {
                 let url = photosDirectoryURL.appendingPathComponent(filename)
-                if let data = try? Data(contentsOf: url) {
-                    imagesMap[filename] = data.base64EncodedString()
-                }
+                let data = try Data(contentsOf: url)
+                imagesMap[filename] = data.base64EncodedString()
             }
         }
         let payload = BackupPayload(entries: entries, imagesBase64: imagesMap)
@@ -208,28 +236,45 @@ final class DataStore: ObservableObject {
         let payload = try decoder.decode(BackupPayload.self, from: data)
         ensurePhotosDirectory()
 
+        guard payload.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        var staged = entries
+        var written: [URL] = []
         var importedCount = 0
-        for var entry in payload.entries {
-            if entries.contains(where: { $0.id == entry.id }) {
-                continue
-            }
-            var newFilenames: [String: String] = [:]
-            for (angleKey, oldFilename) in entry.photoFilenames {
-                if let base64 = payload.imagesBase64[oldFilename],
-                   let imgData = Data(base64Encoded: base64) {
-                    let targetFilename = "\(UUID().uuidString).jpg"
-                    let targetURL = photosDirectoryURL.appendingPathComponent(targetFilename)
-                    try imgData.write(to: targetURL, options: .atomic)
-                    newFilenames[angleKey] = targetFilename
+        do {
+            for var entry in payload.entries {
+                if staged.contains(where: { $0.id == entry.id }) { continue }
+                guard entry.weightKg.isFinite, entry.weightKg > 0,
+                      entry.bodyFatPercent.map({ $0.isFinite && (0...100).contains($0) }) ?? true else {
+                    throw CocoaError(.fileReadCorruptFile)
                 }
+                var filenames: [String: String] = [:]
+                for (angle, name) in entry.photoFilenames {
+                    guard PhotoAngle(rawValue: angle) != nil,
+                          let base64 = payload.imagesBase64[name],
+                          let bytes = Data(base64Encoded: base64),
+                          UIImage(data: bytes) != nil else { throw CocoaError(.fileReadCorruptFile) }
+                    let newName = "\(UUID().uuidString).jpg"
+                    let url = photosDirectoryURL.appendingPathComponent(newName)
+                    try bytes.write(to: url, options: [.atomic, .completeFileProtection])
+                    written.append(url)
+                    filenames[angle] = newName
+                }
+                entry.photoFilenames = filenames
+                staged.append(entry)
+                importedCount += 1
             }
-            entry.photoFilenames = newFilenames
-            entries.append(entry)
-            importedCount += 1
+            staged.sort { $0.date > $1.date }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(staged).write(to: entriesFileURL, options: [.atomic, .completeFileProtection])
+            entries = staged
+            protectLocalData()
+            refreshAutomaticBackup()
+            return importedCount
+        } catch {
+            for url in written { try? fileManager.removeItem(at: url) }
+            throw error
         }
-        entries.sort { $0.date > $1.date }
-        persistEntries()
-        return importedCount
     }
 }
 
