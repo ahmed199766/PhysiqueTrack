@@ -37,9 +37,20 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~iphone":
+          - UIInterfaceOrientationPortrait
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: "يحتاج التطبيق للوصول إلى الكاميرا لالتقاط صور متابعة التطور مع طبقة التطابق الشفافة."
         NSPhotoLibraryUsageDescription: "يحتاج التطبيق للوصول إلى مكتبة الصور في حال رغبت باستيراد صور سابقة."
         NSFaceIDUsageDescription: "يُستخدم Face ID لحماية صورك وبياناتك الخاصة داخل التطبيق."
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: comphysiquetrackapp
