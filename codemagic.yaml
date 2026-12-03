@@ -26,34 +26,34 @@ workflows:
 
       - name: Configure code signing
         script: |
-          xcode-project use-profiles
+          xcode-project use-profiles \
+            --project PhysiqueTrack.xcodeproj
 
       - name: Archive application
         script: |
           set -eo pipefail
-          mkdir -p build/logs
+          mkdir -p "$CM_BUILD_DIR/codemagic_output/logs"
           xcodebuild \
             -project PhysiqueTrack.xcodeproj \
             -scheme PhysiqueTrack \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$CM_BUILD_DIR/build/PhysiqueTrack.xcarchive" \
-            archive 2>&1 | tee build/logs/archive.log
+            -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
+            archive 2>&1 | tee "$CM_BUILD_DIR/codemagic_output/logs/archive.log"
 
       - name: Export signed IPA
         script: |
           set -eo pipefail
           xcodebuild \
             -exportArchive \
-            -archivePath "$CM_BUILD_DIR/build/PhysiqueTrack.xcarchive" \
-            -exportPath "$CM_BUILD_DIR/build/ios/ipa" \
+            -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
+            -exportPath "$CM_BUILD_DIR/codemagic_output/ipa" \
             -exportOptionsPlist "$HOME/export_options.plist" \
-            2>&1 | tee build/logs/export.log
+            2>&1 | tee "$CM_BUILD_DIR/codemagic_output/logs/export.log"
 
     artifacts:
-      - build/ios/ipa/*.ipa
-      - build/logs/*.log
-      - /tmp/xcodebuild_logs/*.log
+      - codemagic_output/ipa/*.ipa
+      - codemagic_output/logs/*.log
 
     publishing:
       app_store_connect:
