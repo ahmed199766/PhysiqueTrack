@@ -7,6 +7,7 @@ struct TimelapseView: View {
     @Environment(\.dismiss) private var dismiss
     @State var angle: PhotoAngle
     @State private var blurFaces = false
+    @State private var secondsPerPhoto: Double = 0.5
     @State private var showingPro = false
     @State private var export: Task<Void, Never>?
     @State private var video: URL?
@@ -20,18 +21,27 @@ struct TimelapseView: View {
                     ForEach(PhotoAngle.allCases) { Text($0.arabicTitle).tag($0) }
                 }
                 Toggle("طمس الوجه بالفيديو", isOn: $blurFaces)
+                Picker("مدة عرض الصورة", selection: $secondsPerPhoto) {
+                    Text("0.5 s").tag(0.5)
+                    Text("1 s").tag(1.0)
+                    Text("2 s").tag(2.0)
+                }
+                Text("عدد الصور: \(store.timelapsePhotos(for: angle).count)")
+                    .foregroundStyle(.secondary)
             } footer: {
                 Text("الفيديو يستخدم صور الزاوية المختارة من الأقدم للأحدث. إذا اخترت الطمس، راجع المعاينة قبل المشاركة.")
             }
             .disabled(export != nil)
             .onChange(of: angle) { _ in clearVideo() }
             .onChange(of: blurFaces) { _ in clearVideo() }
+            .onChange(of: secondsPerPhoto) { _ in clearVideo() }
 
             if let export {
                 ProgressView("جاري إنشاء الفيديو…")
                 Button("إلغاء") { export.cancel() }
             } else if pro.unlocked {
                 Button("إنشاء فيديو") { startExport() }
+                    .disabled(store.timelapsePhotos(for: angle).count < 2)
             } else {
                 Button("فتح PhysiqueTrack Pro") { showingPro = true }
             }
@@ -68,10 +78,11 @@ struct TimelapseView: View {
         clearVideo()
         let photos = store.timelapsePhotos(for: angle)
         let redact = blurFaces
+        let duration = secondsPerPhoto
         export = Task { @MainActor in
             defer { export = nil }
             do {
-                let output = try await pro.exportVideo(photos: photos, blurFaces: redact)
+                let output = try await pro.exportVideo(photos: photos, blurFaces: redact, secondsPerPhoto: duration)
                 if Task.isCancelled {
                     try? FileManager.default.removeItem(at: output)
                     return

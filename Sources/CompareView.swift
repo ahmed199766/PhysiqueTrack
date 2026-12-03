@@ -15,6 +15,9 @@ enum CompareMode: String, CaseIterable, Identifiable {
 
 struct CompareView: View {
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var pro: ProAccess
+    @State private var showPro = false
+    @State private var showImageExport = false
 
     @State private var selectedAngle: PhotoAngle = .front
     @State private var compareMode: CompareMode = .sideBySide
@@ -82,6 +85,13 @@ struct CompareView: View {
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
+                                Button {
+                                    if pro.unlocked { showImageExport = true } else { showPro = true }
+                                } label: {
+                                    Label("تصدير صورة المقارنة", systemImage: "square.and.arrow.up")
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(before.id == after.id)
                                 if compareMode == .sideBySide {
                                     sideBySideView(before: before, beforeImg: beforeImg, after: after, afterImg: afterImg)
                                 } else {
@@ -104,6 +114,15 @@ struct CompareView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showPro) { NavigationStack { ProPaywall() } }
+            .sheet(isPresented: $showImageExport) {
+                if let before = beforeEntry, let after = afterEntry,
+                   let first = store.loadImage(filename: before.filename(for: selectedAngle)),
+                   let last = store.loadImage(filename: after.filename(for: selectedAngle)) {
+                    NavigationStack { ComparisonExportView(before: first, after: last) }
+                }
+            }
+            .onChange(of: pro.unlocked) { if !$0 { showImageExport = false } }
             .sheet(isPresented: $showTimelapse) {
                 NavigationStack { TimelapseView(angle: selectedAngle) }
             }

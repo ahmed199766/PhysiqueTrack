@@ -10,6 +10,7 @@ struct TimelineView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     summaryCards
+                    WeightGoalCard()
 
                     if store.entries.isEmpty {
                         emptyStateView

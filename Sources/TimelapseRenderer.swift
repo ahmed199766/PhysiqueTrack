@@ -18,7 +18,7 @@ enum TimelapseError: LocalizedError {
 }
 
 enum TimelapseRenderer {
-    static func render(photos: [URL], blurFaces: Bool) async throws -> URL {
+    static func render(photos: [URL], blurFaces: Bool, secondsPerPhoto: Double = 0.5) async throws -> URL {
         guard photos.count >= 2 else { throw TimelapseError.tooFewPhotos }
         let output = FileManager.default.temporaryDirectory
             .appendingPathComponent("PhysiqueTrack-\(UUID().uuidString).mp4")
@@ -57,8 +57,9 @@ enum TimelapseRenderer {
             let buffer = try autoreleasepool {
                 try makeFrame(url: url, blurFaces: blurFaces, context: context, bounds: bounds, pool: pool)
             }
-            // Display each photo for half a second at 24 frames per second.
-            for _ in 0..<12 {
+            // Display each photo at 24 frames per second.
+            let frameCount = Int(min(2, max(0.5, secondsPerPhoto)) * 24)
+            for _ in 0..<frameCount {
                 while !input.isReadyForMoreMediaData {
                     guard writer.status == .writing else { throw writer.error ?? TimelapseError.renderFailed }
                     try await Task.sleep(nanoseconds: 10_000_000)

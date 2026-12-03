@@ -8,13 +8,21 @@ struct ProPaywall: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Image(systemName: "film.stack")
-                    .font(.system(size: 40))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text("حوّل تقدمك إلى فيديو").font(.largeTitle.bold())
-                Label("فيديو MP4 من صور نفس الزاوية", systemImage: "film")
-                Label("طمس الوجه اختيارياً قبل المشاركة", systemImage: "person.crop.rectangle")
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 42))
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    Text("ارتقِ بتوثيق تقدمك").font(.largeTitle.bold())
+                    Label("فيديو MP4 من صور نفس الزاوية", systemImage: "film")
+                    Label("طمس الوجه اختيارياً قبل المشاركة", systemImage: "person.crop.rectangle")
+                    Label("تقرير PDF", systemImage: "doc.richtext")
+                    Label("فلاتر وإحصائيات Pro", systemImage: "chart.bar.xaxis")
+                    Label("تصدير صورة المقارنة", systemImage: "rectangle.split.2x1")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 24))
                 if pro.unlocked {
                     Label("Pro مفعّل", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)

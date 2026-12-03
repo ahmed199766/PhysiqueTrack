@@ -4,8 +4,17 @@ import Charts
 struct ChartsView: View {
     @EnvironmentObject private var store: DataStore
 
+    @EnvironmentObject private var pro: ProAccess
+    @State private var period: Int = 0
+    @State private var showPro = false
+    @State private var showReport = false
+
     private var chronological: [ProgressEntry] {
-        store.sortedChronological
+        guard pro.unlocked, period > 0,
+              let cutoff = Calendar.current.date(byAdding: .day, value: -period, to: Date()) else {
+            return store.sortedChronological
+        }
+        return store.sortedChronological.filter { $0.date >= cutoff }
     }
 
     private var bodyFatEntries: [ProgressEntry] {
@@ -30,6 +39,21 @@ struct ChartsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    if !store.entries.isEmpty {
+                        if pro.unlocked {
+                            Picker("الفترة", selection: $period) {
+                                Text("الكل").tag(0)
+                                Text("أسبوع").tag(7)
+                                Text("شهر").tag(30)
+                                Text("سنة").tag(365)
+                            }
+                            .pickerStyle(.segmented)
+                        } else {
+                            Button { showPro = true } label: {
+                                Label("فلاتر وإحصائيات Pro", systemImage: "chart.bar.xaxis")
+                            }
+                        }
+                    }
                     if chronological.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "chart.xyaxis.line")
@@ -51,6 +75,19 @@ struct ChartsView: View {
                 .padding()
             }
             .navigationTitle("الرسم البياني")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        if pro.unlocked { showReport = true } else { showPro = true }
+                    } label: { Label("تقرير PDF", systemImage: "doc.richtext") }
+                    .disabled(store.entries.isEmpty)
+                }
+            }
+            .sheet(isPresented: $showPro) { NavigationStack { ProPaywall() } }
+            .sheet(isPresented: $showReport) { NavigationStack { ProgressReportView(entries: chronological) } }
+            .onChange(of: pro.unlocked) { value in
+                if !value { period = 0; showReport = false }
+            }
         }
     }
 

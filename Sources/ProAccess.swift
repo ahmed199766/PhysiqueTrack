@@ -103,11 +103,11 @@ final class ProAccess: ObservableObject {
         }
     }
 
-    func exportVideo(photos: [URL], blurFaces: Bool) async throws -> URL {
+    func exportVideo(photos: [URL], blurFaces: Bool, secondsPerPhoto: Double = 0.5) async throws -> URL {
         await refreshEntitlement()
         guard unlocked else { throw TimelapseError.proRequired }
         let job = Task.detached(priority: .userInitiated) {
-            try await TimelapseRenderer.render(photos: photos, blurFaces: blurFaces)
+            try await TimelapseRenderer.render(photos: photos, blurFaces: blurFaces, secondsPerPhoto: secondsPerPhoto)
         }
         return try await withTaskCancellationHandler(operation: {
             try await job.value
