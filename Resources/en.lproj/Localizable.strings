@@ -231,3 +231,9 @@
 "التقرير يتضمن التواريخ والوزن وقياسات الجسم دون الصور أو الملاحظات." = "The report includes dates, weight and body measurements, without photos or notes.";
 "وحدات القياس" = "Units";
 "وحدة قياسات الجسم" = "Body measurement unit";
+
+"كيلوغرام (kg)" = "Kilograms (kg)";
+"باوند (lb)" = "Pounds (lb)";
+"وحدة الوزن" = "Weight unit";
+"تغيّر الوزن" = "Weight change";
+"المتبقي" = "Remaining";

@@ -14,6 +14,9 @@ enum CompareMode: String, CaseIterable, Identifiable {
 }
 
 struct CompareView: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var store: DataStore
     @EnvironmentObject private var pro: ProAccess
     @State private var showPro = false
@@ -156,7 +159,7 @@ struct CompareView: View {
                     set: { beforeEntryId = $0 }
                 )) {
                     ForEach(entriesWithAngle) { entry in
-                        Text("\(Self.shortDate.string(from: entry.date)) (\(NumberParser.formatWeight(entry.weightKg)))")
+                        Text("\(Self.shortDate.string(from: entry.date)) (\(weightUnit.formatted(entry.weightKg)))")
                             .tag(entry.id)
                     }
                 }
@@ -175,7 +178,7 @@ struct CompareView: View {
                     set: { afterEntryId = $0 }
                 )) {
                     ForEach(entriesWithAngle) { entry in
-                        Text("\(Self.shortDate.string(from: entry.date)) (\(NumberParser.formatWeight(entry.weightKg)))")
+                        Text("\(Self.shortDate.string(from: entry.date)) (\(weightUnit.formatted(entry.weightKg)))")
                             .tag(entry.id)
                     }
                 }
@@ -197,7 +200,7 @@ struct CompareView: View {
                 Text("فارق الوزن")
                     .font(.caption2)
                     .foregroundColor(.secondary)
-                Text("\(sign)\(NumberParser.formatWeight(weightDiff)) كغم")
+                Text(sign + weightUnit.formatted(weightDiff))
                     .font(.headline.monospacedDigit())
                     .foregroundColor(weightDiff <= 0 ? .green : .orange)
             }
@@ -233,7 +236,7 @@ struct CompareView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
-                Text("قبل • \(NumberParser.formatWeight(before.weightKg)) كغم")
+                Text(String(localized: "قبل") + " • " + weightUnit.formatted(before.weightKg))
                     .font(.caption.bold())
                     .foregroundColor(.secondary)
             }
@@ -245,7 +248,7 @@ struct CompareView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
-                Text("بعد • \(NumberParser.formatWeight(after.weightKg)) كغم")
+                Text(String(localized: "بعد") + " • " + weightUnit.formatted(after.weightKg))
                     .font(.caption.bold())
                     .foregroundColor(.accentColor)
             }

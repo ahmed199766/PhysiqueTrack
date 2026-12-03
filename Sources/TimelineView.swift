@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct TimelineView: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var store: DataStore
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
@@ -53,7 +56,7 @@ struct TimelineView: View {
         HStack(spacing: 10) {
             statCard(
                 title: "الوزن الحالي",
-                value: store.latestEntry.map { String(localized: "\(NumberParser.formatWeight($0.weightKg)) كغم") } ?? "—",
+                value: store.latestEntry.map { weightUnit.formatted($0.weightKg) } ?? "—",
                 icon: "scalemass.fill",
                 tint: .accentColor
             )
@@ -63,7 +66,7 @@ struct TimelineView: View {
                 value: {
                     guard let delta = store.totalWeightChange else { return "—" }
                     let sign = delta > 0 ? "+" : ""
-                    return String(localized: "\(sign)\(NumberParser.formatWeight(delta)) كغم")
+                    return sign + weightUnit.formatted(delta)
                 }(),
                 icon: "arrow.up.arrow.down",
                 tint: (store.totalWeightChange ?? 0) <= 0 ? .green : .orange
@@ -127,6 +130,9 @@ struct TimelineView: View {
 }
 
 struct EntryRowCard: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var store: DataStore
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
@@ -143,7 +149,7 @@ struct EntryRowCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(NumberParser.formatWeight(entry.weightKg)) كغم")
+                Text(weightUnit.formatted(entry.weightKg))
                     .font(.title3.bold().monospacedDigit())
 
                 if let waist = entry.measurement(.waist) {
@@ -208,6 +214,9 @@ struct EntryRowCard: View {
 }
 
 struct EntryDetailView: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var store: DataStore
     @Environment(\.dismiss) private var dismiss
 
@@ -229,7 +238,7 @@ struct EntryDetailView: View {
                         VStack(alignment: .leading, spacing: 18) {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("\(NumberParser.formatWeight(entry.weightKg)) كغم")
+                                    Text(weightUnit.formatted(entry.weightKg))
                                         .font(.largeTitle.bold().monospacedDigit())
 
                                 }
