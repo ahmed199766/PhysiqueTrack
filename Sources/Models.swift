@@ -137,3 +137,20 @@ enum BodyMeasurementSite: String, CaseIterable, Identifiable {
         }
     }
 }
+
+
+enum WeightUnit: String, CaseIterable, Identifiable {
+    case kg, lb
+    var id: String { rawValue }
+    var title: String {
+        self == .kg ? String(localized: "كيلوغرام (kg)") : String(localized: "باوند (lb)")
+    }
+    func display(_ kg: Double) -> Double { self == .lb ? kg / 0.45359237 : kg }
+    func canonical(_ value: Double) -> Double { self == .lb ? value * 0.45359237 : value }
+    func formatted(_ kg: Double) -> String {
+        "\(display(kg).formatted(.number.precision(.fractionLength(1)))) \(rawValue)"
+    }
+    func input(_ kg: Double) -> String {
+        String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), display(kg))
+    }
+}

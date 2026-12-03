@@ -10,6 +10,9 @@ struct ChartsView: View {
 
     @EnvironmentObject private var pro: ProAccess
     @State private var period: Int = 0
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var selectedSite: BodyMeasurementSite = .waist
@@ -29,9 +32,10 @@ struct ChartsView: View {
     }
 
     private var weightBounds: ClosedRange<Double> {
-        let weights = chronological.map { $0.weightKg }
-        let minW = (weights.min() ?? 70) - 2.0
-        let maxW = (weights.max() ?? 80) + 2.0
+        let weights = chronological.map { weightUnit.display($0.weightKg) }
+        let pad = weightUnit.display(2)
+        let minW = (weights.min() ?? weightUnit.display(70)) - pad
+        let maxW = (weights.max() ?? weightUnit.display(80)) + pad
         return max(0, minW)...maxW
     }
 
@@ -97,14 +101,14 @@ struct ChartsView: View {
 
     private var weightChartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("تغيّر الوزن (كغم)")
+            Text(String(localized: "تغيّر الوزن") + " (\(weightUnit.rawValue))")
                 .font(.headline)
 
             Chart(chronological) { entry in
                 AreaMark(
                     x: .value("التاريخ", entry.date),
                     yStart: .value("بداية", weightBounds.lowerBound),
-                    yEnd: .value("الوزن", entry.weightKg)
+                    yEnd: .value("الوزن", weightUnit.display(entry.weightKg))
                 )
                 .foregroundStyle(
                     LinearGradient(
@@ -117,7 +121,7 @@ struct ChartsView: View {
 
                 LineMark(
                     x: .value("التاريخ", entry.date),
-                    y: .value("الوزن", entry.weightKg)
+                    y: .value("الوزن", weightUnit.display(entry.weightKg))
                 )
                 .foregroundStyle(weightColor)
                 .lineStyle(StrokeStyle(lineWidth: 3))
@@ -125,7 +129,7 @@ struct ChartsView: View {
 
                 PointMark(
                     x: .value("التاريخ", entry.date),
-                    y: .value("الوزن", entry.weightKg)
+                    y: .value("الوزن", weightUnit.display(entry.weightKg))
                 )
                 .foregroundStyle(Color.primary)
                 .symbolSize(80)
@@ -177,9 +181,9 @@ struct ChartsView: View {
         let avgW = weights.reduce(0, +) / Double(max(1, weights.count))
 
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            miniStat(title: String(localized: "أقل وزن"), value: String(localized: "\(NumberParser.formatWeight(minW)) كغم"), color: .green)
-            miniStat(title: String(localized: "أعلى وزن"), value: String(localized: "\(NumberParser.formatWeight(maxW)) كغم"), color: .orange)
-            miniStat(title: String(localized: "المتوسط"), value: String(localized: "\(NumberParser.formatWeight(avgW)) كغم"), color: .accentColor)
+            miniStat(title: String(localized: "أقل وزن"), value: weightUnit.formatted(minW), color: .green)
+            miniStat(title: String(localized: "أعلى وزن"), value: weightUnit.formatted(maxW), color: .orange)
+            miniStat(title: String(localized: "المتوسط"), value: weightUnit.formatted(avgW), color: .accentColor)
             miniStat(title: String(localized: "عدد التسجيلات"), value: "\(chronological.count)", color: .cyan)
         }
     }

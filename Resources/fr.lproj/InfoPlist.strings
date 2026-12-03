@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "PhysiqueTrack";
+"NSCameraUsageDescription" = "Prenez des photos de suivi et utilisez une photo précédente pour guider votre pose.";
+"NSPhotoLibraryUsageDescription" = "Importez les photos de votre choix pour votre journal.";
+"NSFaceIDUsageDescription" = "Déverrouillez PhysiqueTrack pour voir vos photos et mesures privées.";

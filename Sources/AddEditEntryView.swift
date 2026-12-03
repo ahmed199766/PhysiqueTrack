@@ -9,6 +9,9 @@ struct AddEditEntryView: View {
 
     @State private var date: Date = Date()
     @State private var weightText: String = ""
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     @State private var measurementText: [String: String] = [:]
     @State private var didLoad = false
@@ -35,9 +38,9 @@ struct AddEditEntryView: View {
                     DatePicker("التاريخ", selection: $date, displayedComponents: .date)
 
                     HStack {
-                        Text("الوزن (كغم)")
+                        Text(String(localized: "الوزن") + " (\(weightUnit.rawValue))")
                         Spacer()
-                        TextField("مثال: 80.5", text: $weightText)
+                        TextField(weightUnit.rawValue, text: $weightText)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.leading)
                             .frame(width: 110)
@@ -202,12 +205,12 @@ struct AddEditEntryView: View {
         didLoad = true
         guard let entry = editingEntry else {
             if let lastWeight = store.latestEntry?.weightKg {
-                weightText = NumberParser.formatWeight(lastWeight)
+                weightText = weightUnit.input(lastWeight)
             }
             return
         }
         date = entry.date
-        weightText = NumberParser.formatWeight(entry.weightKg)
+        weightText = weightUnit.input(entry.weightKg)
         for site in BodyMeasurementSite.allCases {
             if let value = entry.measurement(site) {
                 measurementText[site.rawValue] = String(format: "%.4f", unit.display(value))
@@ -222,10 +225,15 @@ struct AddEditEntryView: View {
     }
 
     private func save() {
-        guard let weight = NumberParser.parseDouble(weightText), weight > 20, weight < 350 else {
-            errorMessage = String(localized: "يرجى إدخال وزن صحيح (بين 20 و 350 كغم).")
+        guard let enteredWeight = NumberParser.parseDouble(weightText), enteredWeight.isFinite,
+              weightUnit.canonical(enteredWeight) > 20, weightUnit.canonical(enteredWeight) < 350 else {
+            errorMessage = String(localized: "يرجى إدخال وزن صحيح (بين 20 و 350 كغم).") + " (\(weightUnit.formatted(20)) – \(weightUnit.formatted(350)))"
             return
         }
+        let converted = weightUnit.canonical(enteredWeight)
+        let weight: Double
+        if let old = editingEntry?.weightKg, abs(old - converted) < 0.0001 { weight = old }
+        else { weight = converted }
 
         var measurements: [String: Double] = [:]
         for site in BodyMeasurementSite.allCases {

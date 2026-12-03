@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
     @AppStorage("bodyMeasurementUnit") private var measurementUnit = BodyMeasurementUnit.cm.rawValue
+    @AppStorage("weightUnit") private var weightUnit = WeightUnit.kg.rawValue
 
     @State private var alertMessage: String?
     @State private var showingPro = false
@@ -50,6 +51,9 @@ struct SettingsView: View {
                 }
 
                 Section("وحدات القياس") {
+                    Picker("وحدة الوزن", selection: $weightUnit) {
+                        ForEach(WeightUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
+                    }
                     Picker("وحدة قياسات الجسم", selection: $measurementUnit) {
                         ForEach(BodyMeasurementUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                     }

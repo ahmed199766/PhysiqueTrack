@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "PhysiqueTrack";
+"NSCameraUsageDescription" = "拍摄进度照片，并使用之前的照片作为姿势参考。";
+"NSPhotoLibraryUsageDescription" = "导入你选择的照片到进度记录。";
+"NSFaceIDUsageDescription" = "解锁 PhysiqueTrack 查看私人照片和测量数据。";

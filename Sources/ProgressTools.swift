@@ -4,6 +4,9 @@ import UserNotifications
 import UniformTypeIdentifiers
 
 struct WeightGoalCard: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var store: DataStore
     @AppStorage("weightGoalKg") private var goal = 0.0
     @State private var edit = false
@@ -16,9 +19,9 @@ struct WeightGoalCard: View {
                 Button("تعديل") { edit = true }
             }
             if goal > 0 {
-                Text("\(NumberParser.formatWeight(goal)) كغم").font(.title2.bold())
+                Text(weightUnit.formatted(goal)).font(.title2.bold())
                 if let current = store.latestEntry?.weightKg {
-                    Text("المتبقي: \(NumberParser.formatWeight(abs(current - goal))) كغم")
+                    Text(String(localized: "المتبقي") + ": " + weightUnit.formatted(abs(current - goal)))
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -35,25 +38,32 @@ struct WeightGoalCard: View {
 }
 
 struct WeightGoalEditor: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @AppStorage("weightGoalKg") private var goal = 0.0
     @State private var raw = ""
     @Environment(\.dismiss) private var dismiss
 
     private var value: Double? {
-        guard let v = NumberParser.parseDouble(raw), v.isFinite, v > 0, v <= 500 else { return nil }
-        return v
+        guard let v = NumberParser.parseDouble(raw), v.isFinite, weightUnit.canonical(v) > 0, weightUnit.canonical(v) <= 500 else { return nil }
+        let kg = weightUnit.canonical(v)
+        return goal > 0 && abs(goal - kg) < 0.0001 ? goal : kg
     }
 
     var body: some View {
         Form {
-            TextField("الوزن المستهدف", text: $raw).keyboardType(.decimalPad)
+            HStack {
+                TextField("الوزن المستهدف", text: $raw).keyboardType(.decimalPad)
+                Text(weightUnit.rawValue).foregroundStyle(.secondary)
+            }
             Button("حفظ") {
                 if let value { goal = value; dismiss() }
             }.disabled(value == nil)
             Button("إزالة الهدف", role: .destructive) { goal = 0; dismiss() }
         }
         .navigationTitle("الوزن المستهدف")
-        .onAppear { if goal > 0 { raw = NumberParser.formatWeight(goal) } }
+        .onAppear { if goal > 0 { raw = weightUnit.input(goal) } }
     }
 }
 
@@ -131,6 +141,9 @@ struct ExportDataDocument: FileDocument {
 }
 
 struct ProgressReportView: View {
+    @AppStorage("weightUnit") private var weightUnitRaw = WeightUnit.kg.rawValue
+    private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
+
     @EnvironmentObject private var pro: ProAccess
     @Environment(\.dismiss) private var dismiss
     let entries: [ProgressEntry]
@@ -177,7 +190,7 @@ struct ProgressReportView: View {
                 (("PhysiqueTrack • " + String(localized: "تقرير PDF")) as NSString).draw(at: CGPoint(x: 36, y: 36), withAttributes: titleStyle)
                 for (index, entry) in sorted[start..<min(start + 4, sorted.count)].enumerated() {
                     let top = CGFloat(90 + index * 180)
-                    let heading = "\(date.string(from: entry.date))  •  \(NumberParser.formatWeight(entry.weightKg)) kg"
+                    let heading = "\(date.string(from: entry.date))  •  \(weightUnit.formatted(entry.weightKg))"
                     (heading as NSString).draw(at: CGPoint(x: 36, y: top), withAttributes: textStyle)
                     let sites = BodyMeasurementSite.allCases.filter { entry.measurement($0) != nil }
                     for (i, site) in sites.enumerated() {

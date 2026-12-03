@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "PhysiqueTrack";
+"NSCameraUsageDescription" = "Nimm Fortschrittsfotos auf und nutze ein früheres Foto als Vorlage für deine Pose.";
+"NSPhotoLibraryUsageDescription" = "Importiere ausgewählte Fotos für deinen Verlauf.";
+"NSFaceIDUsageDescription" = "Entsperre PhysiqueTrack für private Fotos und Maße.";
