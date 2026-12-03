@@ -9,7 +9,10 @@ struct AddEditEntryView: View {
 
     @State private var date: Date = Date()
     @State private var weightText: String = ""
-    @State private var bodyFatText: String = ""
+    @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
+    @State private var measurementText: [String: String] = [:]
+    @State private var didLoad = false
+    private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var notes: String = ""
 
     /// Stores newly chosen images or loaded existing images
@@ -40,14 +43,27 @@ struct AddEditEntryView: View {
                             .frame(width: 110)
                     }
 
-                    HStack {
-                        Text("نسبة الدهون % (اختياري)")
-                        Spacer()
-                        TextField("مثال: 15.0", text: $bodyFatText)
+                }
+
+                Section {
+                    ForEach(BodyMeasurementSite.allCases) { site in
+                        HStack {
+                            Text(site.title)
+                            Spacer()
+                            TextField(unit.rawValue, text: Binding(
+                                get: { measurementText[site.rawValue] ?? "" },
+                                set: { measurementText[site.rawValue] = $0 }
+                            ))
                             .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.leading)
-                            .frame(width: 110)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 95)
+                            Text(unit.rawValue).foregroundStyle(.secondary)
+                        }
                     }
+                } header: {
+                    Text("قياسات الجسم (اختيارية)")
+                } footer: {
+                    Text("قِس بنفس المكان والظروف كل مرة. اترك القياسات غير المعروفة فارغة.")
                 }
 
                 Section {
@@ -182,6 +198,8 @@ struct AddEditEntryView: View {
     }
 
     private func loadInitialData() {
+        guard !didLoad else { return }
+        didLoad = true
         guard let entry = editingEntry else {
             if let lastWeight = store.latestEntry?.weightKg {
                 weightText = NumberParser.formatWeight(lastWeight)
@@ -190,8 +208,10 @@ struct AddEditEntryView: View {
         }
         date = entry.date
         weightText = NumberParser.formatWeight(entry.weightKg)
-        if let bf = entry.bodyFatPercent {
-            bodyFatText = String(format: "%.1f", bf)
+        for site in BodyMeasurementSite.allCases {
+            if let value = entry.measurement(site) {
+                measurementText[site.rawValue] = String(format: "%.4f", unit.display(value))
+            }
         }
         notes = entry.notes
         for angle in PhotoAngle.allCases {
@@ -207,14 +227,19 @@ struct AddEditEntryView: View {
             return
         }
 
-        var bodyFat: Double? = nil
-        let trimmedBF = bodyFatText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedBF.isEmpty {
-            guard let parsedBF = NumberParser.parseDouble(trimmedBF), parsedBF > 2, parsedBF < 70 else {
-                errorMessage = String(localized: "يرجى إدخال نسبة دهون صحيحة (بين 2% و 70%) أو ترك الحقل فارغاً.")
+        var measurements: [String: Double] = [:]
+        for site in BodyMeasurementSite.allCases {
+            let input = (measurementText[site.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if input.isEmpty { continue }
+            guard let value = NumberParser.parseDouble(input), value.isFinite,
+                  unit.canonical(value) > 0, unit.canonical(value) <= 500 else {
+                errorMessage = String(localized: "أدخل قياساً موجباً صحيحاً أو اتركه فارغاً.") + " " + site.title
                 return
             }
-            bodyFat = parsedBF
+            let cm = unit.canonical(value)
+            if let old = editingEntry?.measurement(site), abs(old - cm) < 0.0002 {
+                measurements[site.rawValue] = old
+            } else { measurements[site.rawValue] = cm }
         }
 
         if let existing = editingEntry {
@@ -226,7 +251,8 @@ struct AddEditEntryView: View {
                 existing,
                 date: date,
                 weightKg: weight,
-                bodyFatPercent: bodyFat,
+                bodyFatPercent: existing.bodyFatPercent,
+                measurementsCm: measurements,
                 notes: notes,
                 updatedImages: updates
             ) else {
@@ -237,7 +263,8 @@ struct AddEditEntryView: View {
             guard store.addEntry(
                 date: date,
                 weightKg: weight,
-                bodyFatPercent: bodyFat,
+                bodyFatPercent: nil,
+                measurementsCm: measurements,
                 notes: notes,
                 images: images
             ) else {
