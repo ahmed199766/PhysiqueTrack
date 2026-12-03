@@ -73,7 +73,7 @@ struct AddEditEntryView: View {
                     }
                 }
             }
-            .navigationTitle(editingEntry == nil ? "تسجيل جديد" : "تعديل التسجيل")
+            .navigationTitle(editingEntry == nil ? String(localized: "تسجيل جديد") : String(localized: "تعديل التسجيل"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -203,7 +203,7 @@ struct AddEditEntryView: View {
 
     private func save() {
         guard let weight = NumberParser.parseDouble(weightText), weight > 20, weight < 350 else {
-            errorMessage = "يرجى إدخال وزن صحيح (بين 20 و 350 كغم)."
+            errorMessage = String(localized: "يرجى إدخال وزن صحيح (بين 20 و 350 كغم).")
             return
         }
 
@@ -211,7 +211,7 @@ struct AddEditEntryView: View {
         let trimmedBF = bodyFatText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedBF.isEmpty {
             guard let parsedBF = NumberParser.parseDouble(trimmedBF), parsedBF > 2, parsedBF < 70 else {
-                errorMessage = "يرجى إدخال نسبة دهون صحيحة (بين 2% و 70%) أو ترك الحقل فارغاً."
+                errorMessage = String(localized: "يرجى إدخال نسبة دهون صحيحة (بين 2% و 70%) أو ترك الحقل فارغاً.")
                 return
             }
             bodyFat = parsedBF

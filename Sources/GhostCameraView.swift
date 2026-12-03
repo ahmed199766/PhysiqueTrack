@@ -288,7 +288,7 @@ struct GhostCameraView: View {
                     Button {
                         selectedTimerSeconds = sec
                     } label: {
-                        Text(sec == 0 ? "فوري" : "\(sec)ث")
+                        Text(sec == 0 ? String(localized: "فوري") : String(localized: "\(sec)ث"))
                             .font(.caption.bold())
                             .foregroundColor(selectedTimerSeconds == sec ? .black : .white)
                             .padding(.horizontal, 12)

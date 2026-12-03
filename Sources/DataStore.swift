@@ -161,6 +161,12 @@ final class DataStore: ObservableObject {
         entries.sorted { $0.date < $1.date }
     }
 
+    func timelapsePhotos(for angle: PhotoAngle) -> [URL] {
+        sortedChronological.compactMap { entry in
+            entry.filename(for: angle).map { photosDirectoryURL.appendingPathComponent($0) }
+        }
+    }
+
     var latestEntry: ProgressEntry? {
         entries.first
     }

@@ -4,6 +4,7 @@ import LocalAuthentication
 @main
 struct PhysiqueTrackApp: App {
     @StateObject private var store = DataStore()
+    @StateObject private var pro = ProAccess()
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
     @Environment(\.scenePhase) private var scenePhase
@@ -25,11 +26,16 @@ struct PhysiqueTrackApp: App {
                 if !appLockEnabled || isUnlocked {
                     MainTabView()
                         .environmentObject(store)
+                        .environmentObject(pro)
+                        .overlay {
+                            if appLockEnabled && scenePhase != .active {
+                                Color.black.ignoresSafeArea()
+                            }
+                        }
                 } else {
                     lockScreenView
                 }
             }
-            .environment(\.layoutDirection, .rightToLeft)
             .preferredColorScheme(preferredScheme)
             .onAppear {
                 if appLockEnabled && !isUnlocked {
@@ -84,7 +90,7 @@ struct PhysiqueTrackApp: App {
         if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
             context.evaluatePolicy(
                 .deviceOwnerAuthentication,
-                localizedReason: "افتح التطبيق لعرض صور وتطور الوزن"
+                localizedReason: String(localized: "افتح التطبيق لعرض صور وتطور الوزن")
             ) { success, evalError in
                 DispatchQueue.main.async {
                     if success {
@@ -96,7 +102,7 @@ struct PhysiqueTrackApp: App {
                 }
             }
         } else {
-            isUnlocked = true
+            authError = String(localized: "فعّل رمز دخول الآيفون ثم حاول فتح القفل.")
         }
     }
 }

@@ -50,7 +50,7 @@ struct TimelineView: View {
         HStack(spacing: 10) {
             statCard(
                 title: "الوزن الحالي",
-                value: store.latestEntry.map { "\(NumberParser.formatWeight($0.weightKg)) كغم" } ?? "—",
+                value: store.latestEntry.map { String(localized: "\(NumberParser.formatWeight($0.weightKg)) كغم") } ?? "—",
                 icon: "scalemass.fill",
                 tint: .accentColor
             )
@@ -60,7 +60,7 @@ struct TimelineView: View {
                 value: {
                     guard let delta = store.totalWeightChange else { return "—" }
                     let sign = delta > 0 ? "+" : ""
-                    return "\(sign)\(NumberParser.formatWeight(delta)) كغم"
+                    return String(localized: "\(sign)\(NumberParser.formatWeight(delta)) كغم")
                 }(),
                 icon: "arrow.up.arrow.down",
                 tint: (store.totalWeightChange ?? 0) <= 0 ? .green : .orange
@@ -75,7 +75,7 @@ struct TimelineView: View {
         }
     }
 
-    private func statCard(title: String, value: String, icon: String, tint: Color) -> some View {
+    private func statCard(title: LocalizedStringKey, value: String, icon: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
@@ -129,7 +129,7 @@ struct EntryRowCard: View {
 
     private static let dateFormatter: DateFormatter = {
         let df = DateFormatter()
-        df.locale = Locale(identifier: "ar")
+        df.locale = .autoupdatingCurrent
         df.dateStyle = .medium
         return df
     }()

@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "تطور الوزن";
+"NSCameraUsageDescription" = "استخدم الكاميرا لالتقاط صور التطور وعرض صورة سابقة كدليل للوقفة.";
+"NSPhotoLibraryUsageDescription" = "استورد الصور التي تختارها لإضافتها إلى سجل التطور.";
+"NSFaceIDUsageDescription" = "افتح قفل التطبيق للوصول إلى صورك وقياساتك.";

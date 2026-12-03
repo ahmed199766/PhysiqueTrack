@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import LocalAuthentication
 
 struct SettingsView: View {
     @EnvironmentObject private var store: DataStore
@@ -10,13 +11,29 @@ struct SettingsView: View {
     @State private var showingImporter = false
     @State private var backupDocument = BackupDocument()
     @State private var alertMessage: String?
+    @State private var showingPro = false
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("الخصوصية والأمان") {
-                    Toggle(isOn: $appLockEnabled) {
+                    Toggle(isOn: Binding(get: { appLockEnabled }, set: { enabled in
+                        if enabled && !LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+                            alertMessage = String(localized: "فعّل رمز دخول الآيفون حتى تستخدم قفل التطبيق.")
+                        } else {
+                            appLockEnabled = enabled
+                        }
+                    })) {
                         Label("قفل التطبيق بـ Face ID أو الرمز", systemImage: "faceid")
+                    }
+                    NavigationLink("سياسة الخصوصية") { PrivacyNotice() }
+                }
+
+                Section("PhysiqueTrack Pro") {
+                    Button {
+                        showingPro = true
+                    } label: {
+                        Label("فتح PhysiqueTrack Pro", systemImage: "star.circle")
                     }
                 }
 
@@ -63,6 +80,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("الإعدادات")
+            .sheet(isPresented: $showingPro) {
+                NavigationStack { ProPaywall() }
+            }
             .fileExporter(
                 isPresented: $showingExporter,
                 document: backupDocument,
@@ -71,9 +91,9 @@ struct SettingsView: View {
             ) { result in
                 switch result {
                 case .success:
-                    alertMessage = "تم حفظ النسخة الاحتياطية بنجاح."
+                    alertMessage = String(localized: "تم حفظ النسخة الاحتياطية بنجاح.")
                 case .failure(let error):
-                    alertMessage = "تعذر الحفظ: \(error.localizedDescription)"
+                    alertMessage = String(localized: "تعذر الحفظ: \(error.localizedDescription)")
                 }
             }
             .fileImporter(
@@ -84,10 +104,10 @@ struct SettingsView: View {
                 case .success(let url):
                     importBackup(from: url)
                 case .failure(let error):
-                    alertMessage = "تعذر الاستيراد: \(error.localizedDescription)"
+                    alertMessage = String(localized: "تعذر الاستيراد: \(error.localizedDescription)")
                 }
             }
-            .alert("النسخ الاحتياطي", isPresented: Binding(
+            .alert("PhysiqueTrack", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
             )) {
@@ -110,7 +130,7 @@ struct SettingsView: View {
             backupDocument = BackupDocument(data: data)
             showingExporter = true
         } catch {
-            alertMessage = "حدث خطأ أثناء تجهيز النسخة: \(error.localizedDescription)"
+            alertMessage = String(localized: "حدث خطأ أثناء تجهيز النسخة: \(error.localizedDescription)")
         }
     }
 
@@ -122,9 +142,9 @@ struct SettingsView: View {
         do {
             let data = try Data(contentsOf: url)
             let count = try store.importBackupData(data)
-            alertMessage = "تم استيراد \(count) تسجيل بنجاح."
+            alertMessage = String(localized: "تم استيراد \(count) تسجيل بنجاح.")
         } catch {
-            alertMessage = "الملف غير صالح أو تالف: \(error.localizedDescription)"
+            alertMessage = String(localized: "الملف غير صالح أو تالف: \(error.localizedDescription)")
         }
     }
 }
