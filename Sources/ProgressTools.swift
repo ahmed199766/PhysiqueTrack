@@ -134,13 +134,15 @@ struct ProgressReportView: View {
     @EnvironmentObject private var pro: ProAccess
     @Environment(\.dismiss) private var dismiss
     let entries: [ProgressEntry]
+    @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
+    private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var exporting = false
     @State private var document = ExportDataDocument()
     @State private var status = ""
 
     var body: some View {
         Form {
-            Text("التقرير يتضمن التواريخ والوزن ونسبة الدهون دون الصور أو الملاحظات.")
+            Text("التقرير يتضمن التواريخ والوزن وقياسات الجسم دون الصور أو الملاحظات.")
             Text("احفظ الملف في مكان خاص لا على iCloud.")
                 .foregroundStyle(.secondary)
             Button("تصدير PDF") {
@@ -170,15 +172,20 @@ struct ProgressReportView: View {
             date.dateStyle = .medium
             let titleStyle: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 22), .foregroundColor: UIColor.black]
             let textStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.black]
-            for start in stride(from: 0, to: sorted.count, by: 24) {
+            for start in stride(from: 0, to: sorted.count, by: 4) {
                 context.beginPage()
                 (("PhysiqueTrack • " + String(localized: "تقرير PDF")) as NSString).draw(at: CGPoint(x: 36, y: 36), withAttributes: titleStyle)
-                let header = String(localized: "التاريخ / الوزن / نسبة الدهون")
-                (header as NSString).draw(at: CGPoint(x: 36, y: 80), withAttributes: textStyle)
-                for (index, entry) in sorted[start..<min(start + 24, sorted.count)].enumerated() {
-                    let fat = entry.bodyFatPercent.map { NumberParser.formatPercent($0) } ?? "—"
-                    let row = "\(date.string(from: entry.date))  •  \(NumberParser.formatWeight(entry.weightKg)) kg  •  \(fat)"
-                    (row as NSString).draw(at: CGPoint(x: 36, y: 112 + CGFloat(index) * 28), withAttributes: textStyle)
+                for (index, entry) in sorted[start..<min(start + 4, sorted.count)].enumerated() {
+                    let top = CGFloat(90 + index * 180)
+                    let heading = "\(date.string(from: entry.date))  •  \(NumberParser.formatWeight(entry.weightKg)) kg"
+                    (heading as NSString).draw(at: CGPoint(x: 36, y: top), withAttributes: textStyle)
+                    let sites = BodyMeasurementSite.allCases.filter { entry.measurement($0) != nil }
+                    for (i, site) in sites.enumerated() {
+                        if let cm = entry.measurement(site) {
+                            let row = "\(site.title): \(unit.formatted(cm))"
+                            (row as NSString).draw(in: CGRect(x: 36 + CGFloat(i % 2) * 260, y: top + 25 + CGFloat(i / 2) * 22, width: 250, height: 22), withAttributes: textStyle)
+                        }
+                    }
                 }
             }
         }

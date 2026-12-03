@@ -206,3 +206,28 @@
 "تغيير لغة التطبيق من إعدادات الآيفون" = "Change app language in iPhone Settings";
 
 "بعض خطط الشراء غير متاحة من المتجر." = "Some purchase plans are unavailable from the store.";
+
+"سنتيمتر (cm)" = "Centimeters (cm)";
+"إنش (in)" = "Inches (in)";
+"الرقبة" = "Neck";
+"الصدر" = "Chest";
+"الخصر" = "Waist";
+"الورك" = "Hips";
+"العضد الأيسر" = "Left upper arm";
+"العضد الأيمن" = "Right upper arm";
+"الفخذ الأيسر" = "Left thigh";
+"الفخذ الأيمن" = "Right thigh";
+"ربلة الساق اليسرى" = "Left calf";
+"ربلة الساق اليمنى" = "Right calf";
+"قياسات الجسم (اختيارية)" = "Body measurements (optional)";
+"قِس بنفس المكان والظروف كل مرة. اترك القياسات غير المعروفة فارغة." = "Measure in the same location and conditions each time. Leave unknown measurements blank.";
+"أدخل قياساً موجباً صحيحاً أو اتركه فارغاً." = "Enter a valid positive measurement or leave it blank.";
+"قياسات الجسم" = "Body measurements";
+"فرق قياسات الجسم" = "Body measurement changes";
+"تطور قياسات الجسم" = "Body measurement progress";
+"القياس" = "Measurement";
+"لا توجد قياسات مسجلة لهذا الجزء بعد." = "No measurements recorded for this area yet.";
+"التغير" = "Change";
+"التقرير يتضمن التواريخ والوزن وقياسات الجسم دون الصور أو الملاحظات." = "The report includes dates, weight and body measurements, without photos or notes.";
+"وحدات القياس" = "Units";
+"وحدة قياسات الجسم" = "Body measurement unit";
