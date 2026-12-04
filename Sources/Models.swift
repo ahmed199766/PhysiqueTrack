@@ -151,6 +151,10 @@ enum WeightUnit: String, CaseIterable, Identifiable {
         "\(display(kg).formatted(.number.precision(.fractionLength(1)))) \(rawValue)"
     }
     func input(_ kg: Double) -> String {
-        String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), display(kg))
+        var text = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), display(kg))
+        guard text.contains(".") else { return text }
+        while text.last == "0" { text.removeLast() }
+        if text.last == "." { text.removeLast() }
+        return text
     }
 }

@@ -15,6 +15,7 @@ struct AddEditEntryView: View {
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     @State private var measurementText: [String: String] = [:]
     @State private var measurementsExpanded = false
+    @ScaledMetric(relativeTo: .caption) private var photoButtonHeight: CGFloat = 44
     @State private var didLoad = false
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var notes: String = ""
@@ -185,21 +186,13 @@ struct AddEditEntryView: View {
         Button {
             activeCameraAngle = angle
         } label: {
-            Label("كاميرا", systemImage: "camera.fill")
-                .font(.caption.bold())
-                .padding(.horizontal, 10)
-                .frame(minHeight: 44)
-                .background(Color.accentColor.opacity(0.18), in: Capsule())
+            photoActionLabel("كاميرا", icon: "camera.fill", background: Color.accentColor.opacity(0.18))
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text("كاميرا التطابق تعرض آخر صورة التقطتها بنفس الزاوية بشفافية لمساعدتك على الوقوف بنفس المسافة."))
 
         PhotosPicker(selection: selection, matching: .images) {
-            Label("استيراد", systemImage: "photo")
-                .font(.caption.bold())
-                .padding(.horizontal, 10)
-                .frame(minHeight: 44)
-                .background(Color.secondary.opacity(0.18), in: Capsule())
+            photoActionLabel("استيراد", icon: "photo", background: Color.secondary.opacity(0.18))
         }
         .buttonStyle(.plain)
 
@@ -216,6 +209,21 @@ struct AddEditEntryView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func photoActionLabel(_ title: LocalizedStringKey, icon: String, background: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+            Text(title)
+                .lineLimit(1)
+        }
+        .font(.caption.bold())
+        .fixedSize(horizontal: true, vertical: true)
+        .padding(.horizontal, 10)
+        .frame(height: photoButtonHeight)
+        .background(background, in: Capsule())
+        .contentShape(Capsule())
     }
 
     private func loadInitialData() {
