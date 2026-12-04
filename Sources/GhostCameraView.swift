@@ -1,8 +1,10 @@
 import SwiftUI
 import AVFoundation
 import UIKit
+import Vision
+import Combine
 
-final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
+final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
 
     @Published var isAuthorized = false
@@ -11,6 +13,15 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
     @Published var capturedImage: UIImage?
     @Published var isCapturing = false
 
+    @Published private(set) var alignmentError: Double?
+    @Published private(set) var referenceReady = false
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let visionQueue = DispatchQueue(label: "com.physiquetrack.pose", qos: .userInitiated)
+    private typealias Joint = VNHumanBodyPoseObservation.JointName
+    private var reference: [Joint: CGPoint]?
+    private var referenceAngle: PhotoAngle = .front
+    private var lastFrame: TimeInterval = 0
+    private var player: AVAudioPlayer?
     private let sessionQueue = DispatchQueue(label: "com.physiquetrack.camera.queue")
     private let photoOutput = AVCapturePhotoOutput()
     private var currentInput: AVCaptureDeviceInput?
@@ -48,6 +59,12 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
                 if self.session.canAddOutput(self.photoOutput) {
                     self.session.addOutput(self.photoOutput)
                 }
+                self.videoOutput.alwaysDiscardsLateVideoFrames = true
+                self.videoOutput.setSampleBufferDelegate(self, queue: self.visionQueue)
+                if self.session.canAddOutput(self.videoOutput) {
+                    self.session.addOutput(self.videoOutput)
+                }
+                self.configureConnections(position: self.cameraPosition)
                 self.session.commitConfiguration()
                 self.isConfigured = true
             }
@@ -76,6 +93,7 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
         sessionQueue.async {
             self.session.beginConfiguration()
             self.attachCamera(position: nextPosition)
+            self.configureConnections(position: nextPosition)
             self.session.commitConfiguration()
         }
     }
@@ -92,6 +110,111 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
             self.photoOutput.capturePhoto(with: settings, delegate: self)
         }
     }
+
+    private func configureConnections(position: AVCaptureDevice.Position) {
+        for output in [photoOutput as AVCaptureOutput, videoOutput as AVCaptureOutput] {
+            guard let connection = output.connection(with: .video) else { continue }
+            if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
+        }
+    }
+
+    func setReference(_ image: UIImage?, angle: PhotoAngle) {
+        let cg = image?.normalizedUp().cgImage
+        visionQueue.async {
+            self.referenceAngle = angle
+            self.reference = nil
+            if let cg {
+                let request = VNDetectHumanBodyPoseRequest()
+                let handler = VNImageRequestHandler(cgImage: cg, orientation: .up)
+                if (try? handler.perform([request])) != nil {
+                    self.reference = Self.points(request.results?.first, width: cg.width, height: cg.height)
+                }
+            }
+            let ready = self.reference != nil
+            DispatchQueue.main.async { self.referenceReady = ready; self.alignmentError = nil }
+        }
+    }
+
+    private static func points(_ observation: VNHumanBodyPoseObservation?, width: Int, height: Int) -> [Joint: CGPoint]? {
+        guard width > 0, height > 0,
+              let observed = try? observation?.recognizedPoints(.all) else { return nil }
+        let aspect = CGFloat(width) / CGFloat(height)
+        let sx = max(1, aspect / 0.75)
+        let sy = max(1, 0.75 / aspect)
+        var result: [Joint: CGPoint] = [:]
+        for joint in [Joint.nose, .neck, .root, .leftShoulder, .rightShoulder, .leftHip, .rightHip, .leftElbow, .rightElbow] {
+            if let p = observed[joint], p.confidence >= 0.45 {
+                result[joint] = CGPoint(x: (p.location.x - 0.5) * sx + 0.5, y: (p.location.y - 0.5) * sy + 0.5)
+            }
+        }
+        guard result[.neck] != nil, result.count >= 4 else { return nil }
+        return result
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let reference, now - lastFrame >= 0.2 else { return }
+        lastFrame = now
+        var error: Double?
+        if let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+            let request = VNDetectHumanBodyPoseRequest()
+            let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up)
+            if (try? handler.perform([request])) != nil,
+               let live = Self.points(request.results?.first, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)) {
+                let shared = reference.keys.filter { live[$0] != nil }
+                if shared.count >= 4, shared.count * 4 >= reference.count * 3 {
+                    let distances = shared.compactMap { joint -> Double? in
+                        guard let a = reference[joint], let b = live[joint] else { return nil }
+                        return Double(hypot((a.x - b.x) * 0.75, a.y - b.y))
+                    }
+                    if let worst = distances.max() {
+                        error = max(distances.reduce(0, +) / Double(distances.count), worst * 0.5)
+                    }
+                    if referenceAngle == .side {
+                        if let rn = reference[.nose], let rc = reference[.neck], let ln = live[.nose], let lc = live[.neck],
+                           abs(rn.x - rc.x) > 0.01, abs(ln.x - lc.x) > 0.01 {
+                            if (rn.x - rc.x) * (ln.x - lc.x) < 0 { error = 1 }
+                        } else { error = nil }
+                    }
+                }
+            }
+        }
+        let sample = error
+        DispatchQueue.main.async { self.alignmentError = sample }
+    }
+
+    func beep(ready: Bool = false) {
+        let rate = 22050
+        let count = ready ? 5500 : 1650
+        let frequency = ready ? 1200.0 : 660.0
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ value: T) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8)
+        put(UInt32(36 + count * 2))
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
+        put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: "data".utf8)
+        put(UInt32(count * 2))
+        for i in 0..<count {
+            let envelope = max(0, min(1, min(Double(i) / 100, Double(count - i - 1) / 100)))
+            put(Int16(sin(2 * Double.pi * frequency * Double(i) / Double(rate)) * envelope * 11000))
+        }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+            player = try AVAudioPlayer(data: data)
+            player?.play()
+        } catch { /* Manual capture remains available. */ }
+    }
+
+    func silence() { player?.stop() }
 
     func stop() {
         sessionQueue.async {
@@ -136,11 +259,19 @@ struct CameraPreviewRepresentable: UIViewRepresentable {
         view.backgroundColor = .black
         view.videoPreviewLayer.session = session
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
+        if let c = view.videoPreviewLayer.connection {
+            if c.isVideoOrientationSupported { c.videoOrientation = .portrait }
+            if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
+        }
         return view
     }
 
     func updateUIView(_ uiView: CameraPreviewUIView, context: Context) {
         uiView.videoPreviewLayer.session = session
+        if let c = uiView.videoPreviewLayer.connection {
+            if c.isVideoOrientationSupported { c.videoOrientation = .portrait }
+            if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
+        }
     }
 }
 
@@ -158,6 +289,13 @@ struct GhostCameraView: View {
     @State private var countdownRemaining: Int = 0
     @State private var timerTask: Task<Void, Never>?
 
+    @State private var soundEnabled = true
+    @State private var ready = false
+    @State private var alignedSince: TimeInterval?
+    @State private var lastBeep: TimeInterval = 0
+    @State private var lastSample: TimeInterval = 0
+    private let freshness = Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()
+
     private let timerOptions = [0, 3, 5, 10]
 
     var body: some View {
@@ -173,33 +311,50 @@ struct GhostCameraView: View {
             }
         }
         .onAppear {
+            controller.setReference(ghostImage, angle: angle)
             controller.checkPermissionsAndStart()
+        }
+        .onReceive(controller.$alignmentError) { error in
+            updateAlignment(error)
+        }
+        .onReceive(freshness) { _ in
+            if ProcessInfo.processInfo.systemUptime - lastSample > 0.8 {
+                ready = false
+                alignedSince = nil
+            }
+        }
+        .onChange(of: controller.cameraPosition) { _ in
+            ready = false
+            alignedSince = nil
         }
         .onDisappear {
             timerTask?.cancel()
+            controller.silence()
             controller.stop()
         }
     }
 
     private var liveCameraView: some View {
         ZStack {
-            CameraPreviewRepresentable(session: controller.session)
-                .ignoresSafeArea()
-
-            if let ghost = ghostImage, ghostOpacity > 0.01 {
-                Image(uiImage: ghost)
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-                    .opacity(ghostOpacity)
-                    .allowsHitTesting(false)
+            GeometryReader { geo in
+                let width = min(geo.size.width, geo.size.height * 0.75)
+                let height = width / 0.75
+                ZStack {
+                    CameraPreviewRepresentable(session: controller.session)
+                    if let ghost = ghostImage, ghostOpacity > 0.01 {
+                        Image(uiImage: ghost)
+                            .resizable().scaledToFill()
+                            .frame(width: width, height: height)
+                            .opacity(ghostOpacity)
+                            .allowsHitTesting(false)
+                    }
+                    if showGrid { CameraGridOverlay().allowsHitTesting(false) }
+                }
+                .frame(width: width, height: height)
+                .clipped()
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
-
-            if showGrid {
-                CameraGridOverlay()
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            .ignoresSafeArea()
 
             if countdownRemaining > 0 {
                 Text("\(countdownRemaining)")
@@ -255,8 +410,56 @@ struct GhostCameraView: View {
         .padding(.top, 8)
     }
 
+    private func updateAlignment(_ error: Double?) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lastSample = now
+        guard controller.capturedImage == nil, !controller.isCapturing, countdownRemaining == 0,
+              let error, controller.referenceReady else {
+            ready = false; alignedSince = nil
+            return
+        }
+        if error <= 0.035 {
+            if alignedSince == nil { alignedSince = now }
+            if !ready, now - (alignedSince ?? now) >= 0.8 {
+                ready = true
+                if soundEnabled { controller.beep(ready: true) }
+            }
+            return
+        }
+        if ready && error < 0.05 { return }
+        ready = false; alignedSince = nil
+        let interval = error < 0.07 ? 0.3 : (error < 0.14 ? 0.6 : 1.2)
+        if soundEnabled, now - lastBeep >= interval {
+            lastBeep = now
+            controller.beep()
+        }
+    }
+
     private var bottomControls: some View {
         VStack(spacing: 16) {
+            if ghostImage != nil {
+                HStack {
+                    if controller.referenceReady {
+                        Label(ready ? String(localized: "تطابق جيد") : String(localized: "اضبط وضعيتك"),
+                              systemImage: ready ? "checkmark.circle.fill" : "figure.stand")
+                            .foregroundColor(ready ? .green : .white)
+                    } else {
+                        Text("تعذر تحديد وضعية المرجع").foregroundColor(.white)
+                    }
+                    Spacer()
+                    Button {
+                        soundEnabled.toggle()
+                        if !soundEnabled { controller.silence() }
+                    } label: {
+                        Image(systemName: soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .foregroundColor(.white)
+                    }
+                    .accessibilityLabel(soundEnabled ? Text("إيقاف الصوت") : Text("تشغيل الصوت"))
+                }
+                .font(.caption.bold())
+                .padding(10)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+            }
             if ghostImage != nil {
                 HStack(spacing: 12) {
                     Image(systemName: "person.2.fill")
@@ -359,6 +562,7 @@ struct GhostCameraView: View {
             while countdownRemaining > 0 {
                 if Task.isCancelled { return }
                 haptic.impactOccurred()
+                if soundEnabled { controller.beep() }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if Task.isCancelled { return }
                 await MainActor.run {
