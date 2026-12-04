@@ -210,17 +210,17 @@ struct ComparisonExportView: View {
     @Environment(\.dismiss) private var dismiss
     let before: UIImage
     let after: UIImage
+    var afterMirrored = false
     @State private var exporting = false
     @State private var document = ExportDataDocument()
     @State private var status = ""
 
     var body: some View {
         Form {
-            HStack {
-                Image(uiImage: before).resizable().scaledToFit()
-                Image(uiImage: after).resizable().scaledToFit()
+            HStack(spacing: 8) {
+                ComparePhotoViewport(image: before)
+                ComparePhotoViewport(image: after, mirrored: afterMirrored)
             }
-            .frame(maxHeight: 280)
             Text("الصورة تتضمن صور جسمك دون طمس تلقائي. راجعها قبل حفظها أو مشاركتها.")
             Button("حفظ صورة المقارنة") {
                 Task {
@@ -245,13 +245,24 @@ struct ComparisonExportView: View {
     private func renderComparison() -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 900), format: format).image { _ in
+        return UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 900), format: format).image { context in
             UIColor.black.setFill()
             UIRectFill(CGRect(x: 0, y: 0, width: 1200, height: 900))
             for (index, image) in [before, after].enumerated() {
-                let scale = min(580 / image.size.width, 800 / image.size.height)
-                let w = image.size.width * scale, h = image.size.height * scale
-                image.draw(in: CGRect(x: CGFloat(index) * 600 + (600 - w) / 2, y: (800 - h) / 2, width: w, height: h))
+                guard image.size.width > 0, image.size.height > 0 else { continue }
+                let rect = CGRect(x: CGFloat(index) * 600, y: 0, width: 600, height: 800)
+                let scale = max(rect.width / image.size.width, rect.height / image.size.height)
+                let width = image.size.width * scale, height = image.size.height * scale
+                let context = context.cgContext
+                context.saveGState()
+                context.clip(to: rect)
+                if index == 1 && afterMirrored {
+                    context.translateBy(x: 2 * rect.midX, y: 0)
+                    context.scaleBy(x: -1, y: 1)
+                }
+                image.draw(in: CGRect(x: rect.midX - width / 2, y: rect.midY - height / 2,
+                                      width: width, height: height))
+                context.restoreGState()
                 let title = index == 0 ? String(localized: "قبل") : String(localized: "بعد")
                 (title as NSString).draw(at: CGPoint(x: CGFloat(index) * 600 + 24, y: 830),
                                         withAttributes: [.font: UIFont.boldSystemFont(ofSize: 30), .foregroundColor: UIColor.white])

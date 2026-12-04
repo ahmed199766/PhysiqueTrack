@@ -28,6 +28,7 @@ struct CompareView: View {
     @State private var afterEntryId: UUID?
     @State private var sliderPosition: CGFloat = 0.5
     @State private var showTimelapse = false
+    @State private var mirrorAfter = false
 
     private var entriesWithAngle: [ProgressEntry] {
         store.sortedChronological.filter { $0.filename(for: selectedAngle) != nil }
@@ -59,6 +60,7 @@ struct CompareView: View {
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: selectedAngle) { _ in
+                        mirrorAfter = false
                         syncDefaultSelection()
                     }
 
@@ -89,6 +91,10 @@ struct CompareView: View {
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
+                                if selectedAngle == .side && before.id != after.id {
+                                    Toggle("عكس صورة بعد", isOn: $mirrorAfter)
+                                }
+
                                 Button {
                                     if pro.unlocked { showImageExport = true } else { showPro = true }
                                 } label: {
@@ -109,6 +115,8 @@ struct CompareView: View {
             }
             .navigationTitle("المقارنة")
             .onAppear(perform: syncDefaultSelection)
+            .onChange(of: beforeEntry?.id) { _ in mirrorAfter = false }
+            .onChange(of: afterEntry?.id) { _ in mirrorAfter = false }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
@@ -123,7 +131,7 @@ struct CompareView: View {
                 if let before = beforeEntry, let after = afterEntry,
                    let first = store.loadImage(filename: before.filename(for: selectedAngle)),
                    let last = store.loadImage(filename: after.filename(for: selectedAngle)) {
-                    NavigationStack { ComparisonExportView(before: first, after: last) }
+                    NavigationStack { ComparisonExportView(before: first, after: last, afterMirrored: mirrorAfter) }
                 }
             }
             .onChange(of: pro.unlocked) { if !$0 { showImageExport = false } }
@@ -228,30 +236,21 @@ struct CompareView: View {
         after: ProgressEntry,
         afterImg: UIImage
     ) -> some View {
-        HStack(spacing: 8) {
-            VStack(spacing: 6) {
-                Image(uiImage: beforeImg)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                ComparePhotoViewport(image: beforeImg)
+                ComparePhotoViewport(image: afterImg, mirrored: mirrorAfter)
+            }
+            HStack(spacing: 8) {
                 Text(String(localized: "قبل") + " • " + weightUnit.formatted(before.weightKg))
-                    .font(.caption.bold())
                     .foregroundColor(.secondary)
-            }
-
-            VStack(spacing: 6) {
-                Image(uiImage: afterImg)
-                    .resizable()
-                    .scaledToFill()
                     .frame(maxWidth: .infinity)
-                    .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
                 Text(String(localized: "بعد") + " • " + weightUnit.formatted(after.weightKg))
-                    .font(.caption.bold())
                     .foregroundColor(.accentColor)
+                    .frame(maxWidth: .infinity)
             }
+            .font(.caption.bold())
+            .multilineTextAlignment(.center)
         }
     }
 
@@ -266,6 +265,7 @@ struct CompareView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: w, height: h)
+                    .scaleEffect(x: mirrorAfter ? -1 : 1, y: 1)
                     .clipped()
 
                 Image(uiImage: beforeImg)
@@ -327,5 +327,27 @@ struct CompareView: View {
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: 440)
+    }
+}
+
+
+struct ComparePhotoViewport: View {
+    let image: UIImage
+    var mirrored = false
+
+    var body: some View {
+        Color.black
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .overlay {
+                GeometryReader { geo in
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                        .clipped()
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 }

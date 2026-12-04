@@ -237,3 +237,9 @@
 "وحدة الوزن" = "Weight unit";
 "تغيّر الوزن" = "Weight change";
 "المتبقي" = "Remaining";
+"التبديل إلى الكاميرا الأمامية" = "Switch to Front Camera";
+"التبديل إلى الكاميرا الخلفية" = "Switch to Rear Camera";
+"إلغاء المؤقت" = "Cancel Timer";
+"التقاط صورة" = "Take Photo";
+"عكس صورة بعد" = "Mirror After Photo";
+"التقاط تلقائي عند التطابق" = "Auto-capture when aligned";

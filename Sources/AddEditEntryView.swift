@@ -14,6 +14,7 @@ struct AddEditEntryView: View {
 
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     @State private var measurementText: [String: String] = [:]
+    @State private var measurementsExpanded = false
     @State private var didLoad = false
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
     @State private var notes: String = ""
@@ -34,39 +35,9 @@ struct AddEditEntryView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("القياسات") {
-                    DatePicker("التاريخ", selection: $date, displayedComponents: .date)
-
-                    HStack {
-                        Text(String(localized: "الوزن") + " (\(weightUnit.rawValue))")
-                        Spacer()
-                        TextField(weightUnit.rawValue, text: $weightText)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.leading)
-                            .frame(width: 110)
-                    }
-
-                }
-
                 Section {
-                    ForEach(BodyMeasurementSite.allCases) { site in
-                        HStack {
-                            Text(site.title)
-                            Spacer()
-                            TextField(unit.rawValue, text: Binding(
-                                get: { measurementText[site.rawValue] ?? "" },
-                                set: { measurementText[site.rawValue] = $0 }
-                            ))
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 95)
-                            Text(unit.rawValue).foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    Text("قياسات الجسم (اختيارية)")
-                } footer: {
-                    Text("قِس بنفس المكان والظروف كل مرة. اترك القياسات غير المعروفة فارغة.")
+                    DatePicker("التاريخ", selection: $date, displayedComponents: .date)
+                    numberRow(String(localized: "الوزن"), unit: weightUnit.rawValue, value: $weightText)
                 }
 
                 Section {
@@ -75,8 +46,20 @@ struct AddEditEntryView: View {
                     }
                 } header: {
                     Text("صور التطور (تُحفظ داخل التطبيق فقط)")
-                } footer: {
-                    Text("كاميرا التطابق تعرض آخر صورة التقطتها بنفس الزاوية بشفافية لمساعدتك على الوقوف بنفس المسافة.")
+                }
+
+                Section {
+                    DisclosureGroup("قياسات الجسم (اختيارية)", isExpanded: $measurementsExpanded) {
+                        ForEach(BodyMeasurementSite.allCases) { site in
+                            numberRow(site.title, unit: unit.rawValue, value: Binding(
+                                get: { measurementText[site.rawValue] ?? "" },
+                                set: { measurementText[site.rawValue] = $0 }
+                            ))
+                        }
+                        Text("قِس بنفس المكان والظروف كل مرة. اترك القياسات غير المعروفة فارغة.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section("ملاحظات") {
@@ -84,13 +67,12 @@ struct AddEditEntryView: View {
                         .lineLimit(2...4)
                 }
 
-                if let error = errorMessage {
-                    Section {
-                        Text(error)
-                            .foregroundColor(.red)
-                            .font(.footnote)
-                    }
-                }
+            }
+            .alert(Text(errorMessage ?? ""), isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("إغلاق", role: .cancel) { errorMessage = nil }
             }
             .navigationTitle(editingEntry == nil ? String(localized: "تسجيل جديد") : String(localized: "تعديل التسجيل"))
             .navigationBarTitleDisplayMode(.inline)
@@ -116,6 +98,28 @@ struct AddEditEntryView: View {
         }
     }
 
+    private func numberRow(_ label: String, unit: String, value: Binding<String>) -> some View {
+        let name = label + " (\(unit))"
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(name).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 12)
+                numberField(name, unit: unit, value: value).frame(width: 100)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(name)
+                numberField(name, unit: unit, value: value)
+            }
+        }
+    }
+
+    private func numberField(_ label: String, unit: String, value: Binding<String>) -> some View {
+        TextField(unit, text: value)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .accessibilityLabel(Text(label))
+    }
+
     @ViewBuilder
     private func photoSlotRow(for angle: PhotoAngle) -> some View {
         let currentImg = images[angle]
@@ -137,7 +141,7 @@ struct AddEditEntryView: View {
             }
         )
 
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.secondary.opacity(0.15))
@@ -160,44 +164,58 @@ struct AddEditEntryView: View {
                 Text(angle.arabicTitle)
                     .font(.headline)
 
-                HStack(spacing: 10) {
-                    Button {
-                        activeCameraAngle = angle
-                    } label: {
-                        Label("كاميرا", systemImage: "camera.fill")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.accentColor.opacity(0.18), in: Capsule())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        photoActions(for: angle, selection: pickerBinding, hasImage: currentImg != nil)
                     }
-                    .buttonStyle(.plain)
+                    .fixedSize(horizontal: true, vertical: false)
 
-                    PhotosPicker(selection: pickerBinding, matching: .images) {
-                        Label("استيراد", systemImage: "photo")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.secondary.opacity(0.18), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-
-                    if currentImg != nil {
-                        Button(role: .destructive) {
-                            images.removeValue(forKey: angle)
-                            modifiedAngles.insert(angle)
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.caption)
-                                .foregroundColor(.red)
-                                .padding(6)
-                        }
-                        .buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: 4) {
+                        photoActions(for: angle, selection: pickerBinding, hasImage: currentImg != nil)
                     }
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func photoActions(for angle: PhotoAngle, selection: Binding<PhotosPickerItem?>, hasImage: Bool) -> some View {
+        Button {
+            activeCameraAngle = angle
+        } label: {
+            Label("كاميرا", systemImage: "camera.fill")
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color.accentColor.opacity(0.18), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("كاميرا التطابق تعرض آخر صورة التقطتها بنفس الزاوية بشفافية لمساعدتك على الوقوف بنفس المسافة."))
+
+        PhotosPicker(selection: selection, matching: .images) {
+            Label("استيراد", systemImage: "photo")
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color.secondary.opacity(0.18), in: Capsule())
+        }
+        .buttonStyle(.plain)
+
+        if hasImage {
+            Button(role: .destructive) {
+                images.removeValue(forKey: angle)
+                modifiedAngles.insert(angle)
+            } label: {
+                Label("حذف", systemImage: "trash")
+                    .labelStyle(.iconOnly)
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private func loadInitialData() {
@@ -241,6 +259,7 @@ struct AddEditEntryView: View {
             if input.isEmpty { continue }
             guard let value = NumberParser.parseDouble(input), value.isFinite,
                   unit.canonical(value) > 0, unit.canonical(value) <= 500 else {
+                measurementsExpanded = true
                 errorMessage = String(localized: "أدخل قياساً موجباً صحيحاً أو اتركه فارغاً.") + " " + site.title
                 return
             }
