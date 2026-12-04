@@ -160,41 +160,40 @@ struct EntryRowCard: View {
                     .lineLimit(2)
             }
 
-            HStack(spacing: 8) {
-                ForEach(PhotoAngle.allCases) { angle in
-                    if let img = store.loadImage(filename: entry.filename(for: angle)) {
+            GeometryReader { geo in
+                let width = max(1, (geo.size.width - 16) / 3)
+                HStack(spacing: 8) {
+                    ForEach(PhotoAngle.allCases) { angle in
                         ZStack(alignment: .bottomLeading) {
-                            Image(uiImage: img)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 115)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                            Text(angle.arabicTitle)
-                                .font(.caption2.bold())
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(.black.opacity(0.6), in: Capsule())
-                                .padding(5)
-                        }
-                    } else {
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(Color.secondary.opacity(0.1))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 115)
-                            .overlay {
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color.secondary.opacity(0.1))
+                            if let img = store.loadImage(filename: entry.filename(for: angle)) {
+                                Image(uiImage: img)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: width, height: width * 4 / 3)
+                                Text(angle.arabicTitle)
+                                    .font(.caption2.bold())
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.black.opacity(0.6), in: Capsule())
+                                    .padding(5)
+                            } else {
                                 VStack(spacing: 4) {
                                     Image(systemName: angle.systemImage)
-                                        .foregroundColor(.secondary.opacity(0.6))
-                                    Text(angle.arabicTitle)
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary.opacity(0.7))
+                                    Text(angle.arabicTitle).font(.caption2)
                                 }
+                                .foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
+                        }
+                        .frame(width: width, height: width * 4 / 3)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }
+            .aspectRatio(9.0 / 4.0, contentMode: .fit)
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
