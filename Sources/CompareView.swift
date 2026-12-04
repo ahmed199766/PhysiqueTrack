@@ -91,6 +91,7 @@ struct CompareView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding()
             }
             .navigationTitle("المقارنة")
@@ -126,7 +127,13 @@ struct CompareView: View {
     }
 
     private var selectionPickers: some View {
-        HStack(spacing: 12) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { beforePicker; afterPicker }
+            VStack(spacing: 8) { beforePicker; afterPicker }
+        }
+    }
+
+    private var beforePicker: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("قبل")
                     .font(.caption.bold())
@@ -141,11 +148,15 @@ struct CompareView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .labelsHidden()
+                .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .padding(8)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
             }
+    }
 
+    private var afterPicker: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("بعد")
                     .font(.caption.bold())
@@ -160,11 +171,12 @@ struct CompareView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .labelsHidden()
+                .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .padding(8)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
             }
-        }
     }
 
     private func deltaSummaryBar(before: ProgressEntry, after: ProgressEntry) -> some View {
@@ -219,31 +231,39 @@ struct CompareView: View {
         after: ProgressEntry,
         afterImg: UIImage
     ) -> some View {
-        HStack(spacing: 8) {
-            VStack(spacing: 6) {
-                Image(uiImage: beforeImg)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                Text("قبل • \(NumberParser.formatWeight(before.weightKg)) كغم")
-                    .font(.caption.bold())
-                    .foregroundColor(.secondary)
+        GeometryReader { geo in
+            let width = max(1, (geo.size.width - 8) / 2)
+            let height = width * 4 / 3
+            HStack(alignment: .top, spacing: 8) {
+                comparisonColumn(image: beforeImg, entry: before, isBefore: true,
+                                 width: width, height: height)
+                comparisonColumn(image: afterImg, entry: after, isBefore: false,
+                                 width: width, height: height)
             }
-
-            VStack(spacing: 6) {
-                Image(uiImage: afterImg)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                Text("بعد • \(NumberParser.formatWeight(after.weightKg)) كغم")
-                    .font(.caption.bold())
-                    .foregroundColor(.accentColor)
-            }
+            .frame(width: geo.size.width, alignment: .top)
         }
+        .aspectRatio(0.75 * 2, contentMode: .fit)
+        .padding(.bottom, 48)
+    }
+
+    private func comparisonColumn(image: UIImage, entry: ProgressEntry, isBefore: Bool,
+                                  width: CGFloat, height: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: width, height: height)
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            Text(isBefore ? "قبل" : "بعد")
+                .font(.caption.bold())
+                .foregroundColor(isBefore ? .secondary : .accentColor)
+            Text("\(NumberParser.formatWeight(entry.weightKg)) كغم")
+                .font(.caption.monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(width: width)
     }
 
     private func sliderCompareView(beforeImg: UIImage, afterImg: UIImage) -> some View {
@@ -255,14 +275,16 @@ struct CompareView: View {
             ZStack(alignment: .leading) {
                 Image(uiImage: afterImg)
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
                     .frame(width: w, height: h)
+                    .background(Color(.secondarySystemGroupedBackground))
                     .clipped()
 
                 Image(uiImage: beforeImg)
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
                     .frame(width: w, height: h)
+                    .background(Color(.secondarySystemGroupedBackground))
                     .clipped()
                     .mask(
                         HStack(spacing: 0) {
@@ -317,6 +339,6 @@ struct CompareView: View {
             )
         }
         .environment(\.layoutDirection, .leftToRight)
-        .frame(height: 440)
+        .aspectRatio(3.0 / 4.0, contentMode: .fit)
     }
 }
