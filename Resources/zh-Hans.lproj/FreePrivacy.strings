@@ -1,0 +1,4 @@
+"PhysiqueTrack stores your progress photos and measurements on this device. The app does not send them to the developer or use ads or trackers." = "PhysiqueTrack 将进度照片和体围测量值保存在此设备上。应用不会将其发送给开发者，也不包含广告或跟踪工具。";
+"You choose where to save an exported backup. You can delete photos and measurements from your history. To delete a backup you exported, use the location where you saved it." = "你可以选择将导出的备份保存在哪里，也可以从历史记录中删除照片和测量值。如需删除已导出的备份，请前往其保存位置。";
+"App lock" = "应用锁";
+"Your iPhone manages Face ID or your passcode. PhysiqueTrack only receives the authentication result." = "你的 iPhone 负责管理面容 ID 或设备密码。PhysiqueTrack 只会收到验证结果。";

@@ -18,16 +18,12 @@ struct CompareView: View {
     private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
 
     @EnvironmentObject private var store: DataStore
-    @EnvironmentObject private var pro: ProAccess
-    @State private var showPro = false
-    @State private var showImageExport = false
 
     @State private var selectedAngle: PhotoAngle = .front
     @State private var compareMode: CompareMode = .sideBySide
     @State private var beforeEntryId: UUID?
     @State private var afterEntryId: UUID?
     @State private var sliderPosition: CGFloat = 0.5
-    @State private var showTimelapse = false
     @State private var mirrorAfter = false
 
     private var entriesWithAngle: [ProgressEntry] {
@@ -95,13 +91,6 @@ struct CompareView: View {
                                     Toggle("عكس صورة بعد", isOn: $mirrorAfter)
                                 }
 
-                                Button {
-                                    if pro.unlocked { showImageExport = true } else { showPro = true }
-                                } label: {
-                                    Label("تصدير صورة المقارنة", systemImage: "square.and.arrow.up")
-                                }
-                                .buttonStyle(.bordered)
-                                .disabled(before.id == after.id)
                                 if compareMode == .sideBySide {
                                     sideBySideView(before: before, beforeImg: beforeImg, after: after, afterImg: afterImg)
                                 } else {
@@ -117,27 +106,7 @@ struct CompareView: View {
             .onAppear(perform: syncDefaultSelection)
             .onChange(of: beforeEntry?.id) { _ in mirrorAfter = false }
             .onChange(of: afterEntry?.id) { _ in mirrorAfter = false }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        showTimelapse = true
-                    } label: {
-                        Label("فيديو التطور", systemImage: "film")
-                    }
-                }
-            }
-            .sheet(isPresented: $showPro) { NavigationStack { ProPaywall() } }
-            .sheet(isPresented: $showImageExport) {
-                if let before = beforeEntry, let after = afterEntry,
-                   let first = store.loadImage(filename: before.filename(for: selectedAngle)),
-                   let last = store.loadImage(filename: after.filename(for: selectedAngle)) {
-                    NavigationStack { ComparisonExportView(before: first, after: last, afterMirrored: mirrorAfter) }
-                }
-            }
-            .onChange(of: pro.unlocked) { if !$0 { showImageExport = false } }
-            .sheet(isPresented: $showTimelapse) {
-                NavigationStack { TimelapseView(angle: selectedAngle) }
-            }
+
         }
     }
 

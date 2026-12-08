@@ -11,7 +11,6 @@ struct SettingsView: View {
     @AppStorage("weightUnit") private var weightUnit = WeightUnit.kg.rawValue
 
     @State private var alertMessage: String?
-    @State private var showingPro = false
 
     var body: some View {
         NavigationStack {
@@ -27,14 +26,6 @@ struct SettingsView: View {
                         Label("قفل التطبيق بـ Face ID أو الرمز", systemImage: "faceid")
                     }
                     NavigationLink("سياسة الخصوصية") { PrivacyNotice() }
-                }
-
-                Section("PhysiqueTrack Pro") {
-                    Button {
-                        showingPro = true
-                    } label: {
-                        Label("فتح PhysiqueTrack Pro", systemImage: "star.circle")
-                    }
                 }
 
                 Section("أهداف وتذكيرات") {
@@ -90,9 +81,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("الإعدادات")
-            .sheet(isPresented: $showingPro) {
-                NavigationStack { ProPaywall() }
-            }
             .alert("PhysiqueTrack", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
