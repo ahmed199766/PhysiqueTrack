@@ -1,0 +1,32 @@
+name: PhysiqueTrack App Store Screenshots
+on:
+  push:
+    branches: [physiquetrack-store-screenshots]
+    paths: [.github/workflows/physiquetrack-store-screenshots.yml]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CM_BUILD_DIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned iPhone Simulator app
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project PhysiqueTrack.xcodeproj -scheme PhysiqueTrack -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$CM_BUILD_DIR/screenshot-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO build -quiet
+      - name: Capture fictional demo screenshots
+        run: bash ci/store-screenshots.sh
+      - name: Save screenshot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhysiqueTrack-App-Store-Screenshots
+          path: screenshot-artifacts/
+          if-no-files-found: error
+          retention-days: 7
