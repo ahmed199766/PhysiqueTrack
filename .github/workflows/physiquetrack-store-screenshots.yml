@@ -2,7 +2,9 @@ name: PhysiqueTrack App Store Screenshots
 on:
   push:
     branches: [physiquetrack-store-screenshots]
-    paths: [.github/workflows/physiquetrack-store-screenshots.yml]
+    paths:
+      - .github/workflows/physiquetrack-store-screenshots.yml
+      - ci/store-screenshots.sh
 permissions:
   contents: read
 jobs:

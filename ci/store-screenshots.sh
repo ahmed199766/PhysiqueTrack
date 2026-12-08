@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
-device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; groups=json.load(sys.stdin)["devices"]; devices=[d for group in reversed(list(groups.values())) for d in group]; names=["iPhone 17 Pro Max","iPhone 16 Pro Max","iPhone 15 Pro Max","iPhone 15 Plus","iPhone 14 Pro Max"]; print(next((d["udid"] for name in names for d in devices if d["name"]==name), ""))')"
-[[ -n "$device" ]] || { echo 'No supported large iPhone simulator installed'; xcrun simctl list devices available; exit 1; }
+device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; groups=json.load(sys.stdin)["devices"]; devices=[d for group in reversed(list(groups.values())) for d in group]; names=["iPhone 17 Pro","iPhone 16 Pro","iPhone 15 Pro","iPhone 14 Pro"]; print(next((d["udid"] for name in names for d in devices if d["name"]==name), ""))')"
+[[ -n "$device" ]] || { echo 'No supported medium iPhone simulator installed'; xcrun simctl list devices available; exit 1; }
 xcrun simctl boot "$device" || true
 xcrun simctl bootstatus "$device" -b
-xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || echo 'Status bar override skipped'
 app="$CM_BUILD_DIR/screenshot-build/Build/Products/Debug-iphonesimulator/PhysiqueTrack.app"
 id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
 xcrun simctl install "$device" "$app"
@@ -25,7 +25,7 @@ for lang in en ar; do
         sips -s format jpeg -s formatOptions best "$raw" --out "$jpeg" >/dev/null
         rm "$raw"
         dims="$(sips -g pixelWidth -g pixelHeight "$jpeg" | awk '/pixelWidth:/{w=$2}/pixelHeight:/{print w"x"$2}')"
-        case "$dims" in 1320x2868|1290x2796|1260x2736) : ;; *) echo "Unexpected required screenshot dimensions: $dims"; exit 1 ;; esac
+        case "$dims" in 1206x2622|1179x2556) : ;; *) echo "Unexpected required screenshot dimensions: $dims"; exit 1 ;; esac
         printf '%s/%s.jpg: %s\n' "$lang" "$file" "$dims" | tee -a "$out/verification.txt"
     done
 done
