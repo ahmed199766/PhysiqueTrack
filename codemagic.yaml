@@ -1,61 +1,20 @@
-
 workflows:
-  ios-testflight:
-    name: PhysiqueTrack TestFlight
+  screenshots-ios:
+    name: PhysiqueTrack App Store Screenshots
     instance_type: mac_mini_m2
-    max_build_duration: 60
-
-    integrations:
-      app_store_connect: Codemagic
-
+    max_build_duration: 15
     environment:
       xcode: "26.6"
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: comphysiquetrackapp
-
     scripts:
-      - name: Generate Xcode project
+      - name: Build unsigned iPhone Simulator app
         script: |
-          set -e
-          if ! command -v xcodegen >/dev/null; then
-            brew install xcodegen
-          fi
-          sed -i '' "s/CURRENT_PROJECT_VERSION: \"2\"/CURRENT_PROJECT_VERSION: \"$((PROJECT_BUILD_NUMBER + 100))\"/" project.yml
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
-
-      - name: Configure code signing
-        script: |
-          xcode-project use-profiles \
-            --project PhysiqueTrack.xcodeproj
-
-      - name: Archive application
-        script: |
-          set -eo pipefail
-          mkdir -p "$CM_BUILD_DIR/codemagic_output/logs"
-          xcodebuild \
-            -project PhysiqueTrack.xcodeproj \
-            -scheme PhysiqueTrack \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
-            archive 2>&1 | tee "$CM_BUILD_DIR/codemagic_output/logs/archive.log"
-
-      - name: Export signed IPA
-        script: |
-          set -eo pipefail
-          xcodebuild \
-            -exportArchive \
-            -archivePath "$CM_BUILD_DIR/codemagic_output/PhysiqueTrack.xcarchive" \
-            -exportPath "$CM_BUILD_DIR/codemagic_output/ipa" \
-            -exportOptionsPlist "$HOME/export_options.plist" \
-            2>&1 | tee "$CM_BUILD_DIR/codemagic_output/logs/export.log"
-
+          xcodebuild -project PhysiqueTrack.xcodeproj -scheme PhysiqueTrack -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$CM_BUILD_DIR/screenshot-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO build -quiet
+      - name: Capture real English and Arabic app screens using fictional data
+        script: bash ci/store-screenshots.sh
     artifacts:
-      - codemagic_output/ipa/*.ipa
-      - codemagic_output/logs/*.log
-
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_app_store: false
+      - screenshot-artifacts/**/*.jpg
+      - screenshot-artifacts/*.txt
+      - screenshot-artifacts/*.zip

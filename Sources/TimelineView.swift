@@ -7,7 +7,7 @@ struct TimelineView: View {
     @EnvironmentObject private var store: DataStore
     @AppStorage("bodyMeasurementUnit") private var unitRaw = BodyMeasurementUnit.cm.rawValue
     private var unit: BodyMeasurementUnit { BodyMeasurementUnit(rawValue: unitRaw) ?? .cm }
-    @State private var showingAddSheet = false
+    @State private var showingAddSheet = UserDefaults.standard.bool(forKey: "ScreenshotNewEntry")
     @State private var selectedEntry: ProgressEntry?
 
     var body: some View {

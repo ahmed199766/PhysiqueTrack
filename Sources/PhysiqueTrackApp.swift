@@ -36,6 +36,7 @@ struct PhysiqueTrackApp: App {
             }
             .preferredColorScheme(preferredScheme)
             .onAppear {
+                ScreenshotFixtures.seedIfRequested(store)
                 if appLockEnabled && !isUnlocked {
                     authenticate()
                 }
@@ -106,27 +107,32 @@ struct PhysiqueTrackApp: App {
 }
 
 struct MainTabView: View {
+    @State private var screenshotTab = UserDefaults.standard.integer(forKey: "ScreenshotTab")
     var body: some View {
-        TabView {
+        TabView(selection: $screenshotTab) {
             TimelineView()
                 .tabItem {
                     Label("السجل", systemImage: "list.bullet.rectangle.portrait")
                 }
+                .tag(0)
 
             CompareView()
                 .tabItem {
                     Label("المقارنة", systemImage: "rectangle.split.2x1")
                 }
+                .tag(1)
 
             ChartsView()
                 .tabItem {
                     Label("التطور", systemImage: "chart.xyaxis.line")
                 }
+                .tag(2)
 
             SettingsView()
                 .tabItem {
                     Label("الإعدادات", systemImage: "gearshape")
                 }
+                .tag(3)
         }
     }
 }
