@@ -61,7 +61,7 @@ struct CommercialExportsView: View {
     private var pair: [ProgressEntry] {
         let start = photoEntries.first { $0.id == beforeID } ?? photoEntries.first
         let end = photoEntries.first { $0.id == afterID } ?? photoEntries.last
-        guard let start, let end, start.id != end.id, start.date <= end.date else { return [] }
+        guard let start, let end, start.id != end.id else { return [] }
         return [start, end]
     }
     private var selected: [ProgressEntry] {
@@ -354,6 +354,8 @@ private struct CommercialPreviewView: View {
     @EnvironmentObject private var pro: ProAccess
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+    @AppStorage("appLockEnabled") private var appLockEnabled = false
+    private var hidesPreview: Bool { appLockEnabled && phase != .active }
     let document: ExportPreview
     @State private var player: AVPlayer?
     @State private var sharing = false
@@ -373,6 +375,11 @@ private struct CommercialPreviewView: View {
                     CommercialPDFPreview(url: document.url)
                 }
             }
+            .opacity(hidesPreview ? 0 : 1)
+            .accessibilityHidden(hidesPreview)
+            .overlay {
+                if hidesPreview { Color.black.ignoresSafeArea().accessibilityHidden(true) }
+            }
             .navigationTitle(l("preview"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -381,7 +388,7 @@ private struct CommercialPreviewView: View {
                     Button {
                         Task {
                             await pro.refreshEntitlement()
-                            guard !Task.isCancelled, pro.unlocked else { return }
+                            guard !Task.isCancelled, pro.unlocked, phase == .active else { return }
                             player?.pause()
                             sharing = true
                         }
@@ -396,7 +403,10 @@ private struct CommercialPreviewView: View {
                 if document.format == .video { player = AVPlayer(url: document.url) }
             }
             .onDisappear { player?.pause() }
-            .onChange(of: phase) { if $0 != .active { player?.pause() } }
+            .onChange(of: phase) {
+                if $0 != .active { player?.pause() }
+                if $0 == .background && appLockEnabled { sharing = false }
+            }
             .onChange(of: pro.unlocked) { if !$0 { dismiss() } }
         }
     }
