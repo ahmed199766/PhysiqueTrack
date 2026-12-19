@@ -66,3 +66,16 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_app_store: false
+
+  commercial-validation:
+    name: PhysiqueTrack commercial validation (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    environment:
+      xcode: "26.6"
+    scripts:
+      - name: Run iPhone Simulator unit, StoreKit and navigation tests
+        script: bash ci/validate-commercial.sh
+    artifacts:
+      - qa-output/xcodebuild.log
+      - qa-output/screenshots/**/*

@@ -73,13 +73,31 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: comphysiquetrackapp.tests
 
+  PhysiqueTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: UITests
+    dependencies:
+      - target: PhysiqueTrack
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: comphysiquetrackapp.uitests
+
 schemes:
   PhysiqueTrack:
     build:
       targets:
         PhysiqueTrack: all
         PhysiqueTrackTests: [test]
+        PhysiqueTrackUITests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Tests/PhysiqueTrack.storekit
     test:
       config: Debug
       targets:
         - PhysiqueTrackTests
+        - PhysiqueTrackUITests
