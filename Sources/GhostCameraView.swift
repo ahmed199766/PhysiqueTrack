@@ -17,6 +17,29 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
     private let poseGuidance = CameraPoseGuidance()
     private let poseVideoOutput = AVCaptureVideoDataOutput()
     private var alignmentPlayer: AVAudioPlayer?
+    private var audioCleanup: Task<Void, Never>?
+    private var audioIsActive = false
+    @Published private(set) var cuePlaybackFailed = false
+
+    enum Cue {
+        case start, near, matched, test
+        var duration: TimeInterval {
+            switch self {
+            case .start: return 0.23
+            case .near: return 0.36
+            case .matched: return 0.84
+            case .test: return 1.36
+            }
+        }
+        var tones: [(start: Double, length: Double, frequency: Double)] {
+            switch self {
+            case .start: return [(0, 0.07, 520), (0.11, 0.07, 520)]
+            case .near: return [(0, 0.10, 740), (0.18, 0.10, 740)]
+            case .matched: return [(0, 0.82, 980)]
+            case .test: return [(0, 0.10, 560), (0.20, 0.10, 740), (0.38, 0.10, 740), (0.56, 0.78, 980)]
+            }
+        }
+    }
 
     private let sessionQueue = DispatchQueue(label: "com.physiquetrack.camera.queue")
     private let photoOutput = AVCapturePhotoOutput()
@@ -31,24 +54,48 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
         }
     }
 
-    var alignmentCueDuration: TimeInterval { 1.46 }
-
-    func playAlignmentCue() -> Bool {
+    @discardableResult
+    func playAlignmentCue(_ cue: Cue) -> Bool {
+        stopAlignmentCue(deactivate: false)
+        cuePlaybackFailed = false
+        do {
+            let audio = AVAudioSession.sharedInstance()
+            try audio.setCategory(.playback, mode: .default, options: .mixWithOthers)
+            if !audioIsActive {
+                try audio.setActive(true)
+                audioIsActive = true
+            }
+            let player = try AVAudioPlayer(data: Self.wave(for: cue))
+            player.prepareToPlay()
+            alignmentPlayer = player
+            if player.play() {
+                audioCleanup = Task { @MainActor [weak self] in
+                    do { try await Task.sleep(nanoseconds: UInt64((cue.duration + 0.10) * 1_000_000_000)) } catch { return }
+                    self?.stopAlignmentCue()
+                }
+                return true
+            }
+        } catch {}
         stopAlignmentCue()
-        guard let player = try? AVAudioPlayer(data: Self.alignmentCue) else { return false }
-        alignmentPlayer = player
-        return player.play()
+        cuePlaybackFailed = true
+        return false
     }
 
-    func stopAlignmentCue() {
+    func stopAlignmentCue(deactivate: Bool = true) {
+        audioCleanup?.cancel()
+        audioCleanup = nil
         alignmentPlayer?.stop()
         alignmentPlayer = nil
+        if deactivate && audioIsActive {
+            audioIsActive = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
-    // One local PCM clip keeps the two short beeps and the long one in sync.
-    private static let alignmentCue: Data = {
+    static func wave(for cue: Cue) -> Data {
         let rate: Int = 16_000
-        let count = 23_360
+        let count = Int(Double(rate) * cue.duration)
+        let tones = cue.tones.map { (Int($0.start * Double(rate)), Int($0.length * Double(rate)), $0.frequency) }
         var wave = Data()
         func put<T: FixedWidthInteger>(_ value: T) {
             var little = value.littleEndian
@@ -61,21 +108,18 @@ final class CameraController: NSObject, ObservableObject, AVCapturePhotoCaptureD
         put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
         wave.append(contentsOf: "data".utf8)
         put(UInt32(count * 2))
-        let tones: [(start: Int, length: Int, frequency: Double)] = [
-            (0, 1_920, 750), (4_800, 1_920, 750), (9_600, 13_760, 1_000)
-        ]
         for index in 0..<count {
-            if let tone = tones.first(where: { index >= $0.start && index < $0.start + $0.length }) {
-                let i = index - tone.start
-                let ramp = Double(min(i, tone.length - 1 - i, 120)) / 120
-                let sample = sin(2 * Double.pi * tone.frequency * Double(i) / Double(rate))
-                put(Int16(sample * ramp * 13_000))
+            if let tone = tones.first(where: { index >= $0.0 && index < $0.0 + $0.1 }) {
+                let i = index - tone.0
+                let ramp = Double(min(i, tone.1 - 1 - i, 100)) / 100
+                let value = sin(2 * Double.pi * tone.2 * Double(i) / Double(rate))
+                put(Int16(value * ramp * 17_000))
             } else {
                 put(Int16(0))
             }
         }
         return wave
-    }()
+    }
 
     func checkPermissionsAndStart() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -276,6 +320,8 @@ struct GhostCameraView: View {
     @State private var timerTask: Task<Void, Never>?
     @State private var alignmentGate = CameraAlignmentGate()
     @State private var autoCaptureEnabled = false
+    @State private var autoCaptureArmed = false
+    @State private var nearNotified = false
     @State private var alignmentCaptureTask: Task<Void, Never>?
 
     private let timerOptions = [0, 3, 5, 10]
@@ -304,6 +350,20 @@ struct GhostCameraView: View {
             let newlyAligned = alignmentGate.update(sample)
             if !alignmentGate.isAligned { cancelAlignmentCapture(resetGate: false) }
             if newlyAligned { beginAlignmentCapture() }
+            else if !alignmentGate.isAligned {
+                if let error = sample.error, error <= 0.085, !nearNotified {
+                    nearNotified = true
+                    controller.playAlignmentCue(.near)
+                } else if (sample.error ?? 1) > 0.11 {
+                    nearNotified = false
+                }
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active {
+                autoCaptureArmed = false
+                controller.stopAlignmentCue()
+            }
         }
         .onChange(of: canAutoCapture) { enabled in
             cancelAlignmentCapture()
@@ -312,22 +372,28 @@ struct GhostCameraView: View {
         .onDisappear {
             cancelAlignmentCapture()
             controller.setPoseReference(nil, angle: angle)
+            controller.stopAlignmentCue()
             timerTask?.cancel()
             controller.stop()
         }
     }
 
     private var canAutoCapture: Bool {
-        autoCaptureEnabled && ghostImage != nil && scenePhase == .active &&
+        autoCaptureEnabled && autoCaptureArmed && ghostImage != nil && scenePhase == .active &&
             controller.isCameraReady && !controller.isSwitchingCamera && !controller.isCapturing &&
             controller.capturedImage == nil && countdownRemaining == 0
     }
 
     private func beginAlignmentCapture() {
-        guard canAutoCapture, alignmentCaptureTask == nil, controller.playAlignmentCue() else { return }
+        guard canAutoCapture, alignmentCaptureTask == nil else { return }
+        guard controller.playAlignmentCue(.matched) else {
+            autoCaptureArmed = false
+            alignmentGate.reset()
+            return
+        }
         alignmentCaptureTask = Task { @MainActor in
             let started = ProcessInfo.processInfo.systemUptime
-            let duration = controller.alignmentCueDuration
+            let duration = CameraController.Cue.matched.duration
             while ProcessInfo.processInfo.systemUptime - started < duration {
                 do { try await Task.sleep(nanoseconds: 80_000_000) } catch { return }
                 guard canAutoCapture, alignmentGate.isAligned,
@@ -341,6 +407,7 @@ struct GhostCameraView: View {
             alignmentCaptureTask = nil
             controller.stopAlignmentCue()
             alignmentGate.reset()
+            autoCaptureArmed = false
             controller.capturePhoto()
         }
     }
@@ -443,6 +510,8 @@ struct GhostCameraView: View {
 
     private var switchCameraControl: some View {
         Button {
+            autoCaptureArmed = false
+            controller.stopAlignmentCue()
             controller.switchCamera()
         } label: {
             Label {
@@ -467,6 +536,9 @@ struct GhostCameraView: View {
             if ghostImage != nil {
                 Button {
                     autoCaptureEnabled.toggle()
+                    autoCaptureArmed = false
+                    nearNotified = false
+                    controller.stopAlignmentCue()
                 } label: {
                     Label("التقاط تلقائي عند التطابق", systemImage: autoCaptureEnabled ? "checkmark.circle.fill" : "circle")
                         .font(.footnote.weight(.semibold))
@@ -478,6 +550,35 @@ struct GhostCameraView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(autoCaptureEnabled ? .isSelected : [])
+                HStack(spacing: 10) {
+                    if canAutoCapture {
+                        if alignmentGate.isAligned {
+                            Text("cueHold", tableName: "CameraAndFrame").font(.caption)
+                        } else {
+                            Text("cueSearching", tableName: "CameraAndFrame").font(.caption)
+                        }
+                    } else if autoCaptureEnabled {
+                        Text("cuePress", tableName: "CameraAndFrame").font(.caption)
+                    }
+                    Button { controller.playAlignmentCue(.test) } label: {
+                        Label {
+                            Text("cueTest", tableName: "CameraAndFrame")
+                        } icon: { Image(systemName: "speaker.wave.2") }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("camera-cue-test")
+                    .disabled(autoCaptureArmed || controller.isCapturing || countdownRemaining > 0)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .background(.black.opacity(0.68), in: Capsule())
+                if controller.cuePlaybackFailed {
+                    Text("cueFailed", tableName: "CameraAndFrame")
+                        .font(.caption).foregroundStyle(.white)
+                        .padding(8).background(.black.opacity(0.72), in: Capsule())
+                }
                 HStack(spacing: 12) {
                     Image(systemName: "person.2.fill")
                         .foregroundColor(.white.opacity(0.85))
@@ -552,12 +653,23 @@ struct GhostCameraView: View {
 
     private func triggerCapture() {
         cancelAlignmentCapture()
+        if countdownRemaining == 0 && autoCaptureEnabled && ghostImage != nil {
+            if autoCaptureArmed {
+                autoCaptureArmed = false
+                controller.stopAlignmentCue()
+            } else {
+                nearNotified = false
+                if controller.playAlignmentCue(.start) { autoCaptureArmed = true }
+            }
+            return
+        }
         if countdownRemaining > 0 {
             timerTask?.cancel()
             countdownRemaining = 0
             return
         }
 
+        controller.playAlignmentCue(.start)
         if selectedTimerSeconds == 0 {
             let feedback = UIImpactFeedbackGenerator(style: .medium)
             feedback.impactOccurred()

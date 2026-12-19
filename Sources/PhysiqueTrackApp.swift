@@ -11,6 +11,7 @@ struct PhysiqueTrackApp: App {
 
     @State private var isUnlocked: Bool = false
     @State private var authError: String?
+    @State private var authContext: LAContext?
 
     private var preferredScheme: ColorScheme? {
         switch AppThemeOption(rawValue: appThemeRaw) ?? .dark {
@@ -27,6 +28,7 @@ struct PhysiqueTrackApp: App {
                     MainTabView()
                         .environmentObject(store)
                         .environmentObject(pro)
+                        .accessibilityHidden(appLockEnabled && scenePhase != .active)
                         .overlay {
                             if appLockEnabled && scenePhase != .active {
                                 Color.black.ignoresSafeArea()
@@ -43,9 +45,19 @@ struct PhysiqueTrackApp: App {
                     authenticate()
                 }
             }
+            .onChange(of: appLockEnabled) { enabled in
+                cancelAuthentication()
+                isUnlocked = false
+                authError = nil
+                if enabled && scenePhase == .active { authenticate() }
+            }
             .onChange(of: scenePhase) { phase in
-                if phase == .active { Task { await pro.refreshEntitlement() } }
+                if phase == .active {
+                    store.retryProtectedStorageIfNeeded()
+                    Task { await pro.refreshEntitlement() }
+                }
                 if phase == .background && appLockEnabled {
+                    cancelAuthentication()
                     isUnlocked = false
                 } else if phase == .active && appLockEnabled && !isUnlocked {
                     authenticate()
@@ -86,15 +98,26 @@ struct PhysiqueTrackApp: App {
         .padding()
     }
 
+    private func cancelAuthentication() {
+        let previousContext = authContext
+        authContext = nil
+        previousContext?.invalidate()
+    }
+
     private func authenticate() {
+        guard appLockEnabled, !isUnlocked, scenePhase != .background, authContext == nil else { return }
         let context = LAContext()
         var error: NSError?
         if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
+            authContext = context
             context.evaluatePolicy(
                 .deviceOwnerAuthentication,
                 localizedReason: String(localized: "افتح التطبيق لعرض صور وتطور الوزن")
             ) { success, evalError in
                 DispatchQueue.main.async {
+                    guard self.authContext === context else { return }
+                    self.authContext = nil
+                    guard self.appLockEnabled, self.scenePhase != .background else { return }
                     if success {
                         self.isUnlocked = true
                         self.authError = nil

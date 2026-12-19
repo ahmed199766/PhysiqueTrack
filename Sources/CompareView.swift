@@ -29,8 +29,10 @@ struct CompareView: View {
     @State private var sliderPosition: CGFloat = 0.5
     @State private var completedPair: PhotoPair?
     @State private var automaticGeometry = ComparisonPhotoGeometry()
+    @State private var framingByPair: [PhotoPair: ComparisonFramingAdjustment] = [:]
+    @State private var showsFraming = false
 
-    private struct PhotoPair: Equatable {
+    private struct PhotoPair: Hashable {
         let before: String
         let after: String
         let angle: PhotoAngle
@@ -43,7 +45,9 @@ struct CompareView: View {
     }
 
     private var displayGeometry: ComparisonPhotoGeometry {
-        photoPair != nil && completedPair == photoPair ? automaticGeometry : ComparisonPhotoGeometry()
+        guard let pair = photoPair else { return ComparisonPhotoGeometry() }
+        let automatic = completedPair == pair ? automaticGeometry : ComparisonPhotoGeometry()
+        return framingByPair[pair]?.applying(to: automatic) ?? automatic
     }
 
     private var entriesWithAngle: [ProgressEntry] {
@@ -117,6 +121,7 @@ struct CompareView: View {
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
+                                if let pair = photoPair { framingControls(pair) }
                                 if compareMode == .sideBySide {
                                     sideBySideView(before: before, beforeImg: beforeImg, after: after, afterImg: afterImg)
                                 } else {
@@ -138,6 +143,7 @@ struct CompareView: View {
             }
             .sheet(isPresented: $showsPro) { NavigationStack { ProPaywall() } }
             .onAppear(perform: syncDefaultSelection)
+            .onChange(of: photoPair) { _ in showsFraming = false }
             .task(id: photoPair) { [pair = photoPair] in
                 guard let pair, completedPair != pair,
                       let before = store.loadImage(filename: pair.before).flatMap(SidePhotoAlignment.Frame.init),
@@ -148,6 +154,39 @@ struct CompareView: View {
                 completedPair = pair
             }
 
+        }
+    }
+
+    private func framingControls(_ pair: PhotoPair) -> some View {
+        let adjustment = Binding<ComparisonFramingAdjustment> {
+            framingByPair[pair] ?? ComparisonFramingAdjustment()
+        } set: { framingByPair[pair] = $0 }
+        return DisclosureGroup(isExpanded: $showsFraming) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("frameHint", tableName: "CameraAndFrame").font(.caption).foregroundStyle(.secondary)
+                framingSlider("frameSize", value: adjustment.zoom, range: 0.5...2)
+                framingSlider("frameHorizontal", value: adjustment.x, range: -0.45...0.45)
+                framingSlider("frameVertical", value: adjustment.y, range: -0.45...0.45)
+                Button { framingByPair.removeValue(forKey: pair) } label: {
+                    Text("frameReset", tableName: "CameraAndFrame").frame(minHeight: 44)
+                }
+            }
+        } label: {
+            Label {
+                Text("frameAdjust", tableName: "CameraAndFrame")
+            } icon: { Image(systemName: "viewfinder") }
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func framingSlider(_ key: LocalizedStringKey, value: Binding<Double>,
+                               range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(key, tableName: "CameraAndFrame").font(.caption)
+            Slider(value: value, in: range, step: 0.01) { Text(key, tableName: "CameraAndFrame") }
+                .frame(minHeight: 44)
         }
     }
 

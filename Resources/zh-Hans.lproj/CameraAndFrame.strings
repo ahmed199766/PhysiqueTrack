@@ -1,0 +1,11 @@
+"frameHint" = "仅为本次对比移动或缩放“之后”照片。";
+"frameSize" = "大小";
+"frameHorizontal" = "向左 / 向右";
+"frameVertical" = "向上 / 向下";
+"frameReset" = "恢复自动调整";
+"frameAdjust" = "调整构图";
+"cueHold" = "已对齐，请保持不动。";
+"cueSearching" = "正在寻找匹配姿势…";
+"cuePress" = "按快门开始";
+"cueTest" = "测试声音";
+"cueFailed" = "无法播放提示音，请检查音频输出。";

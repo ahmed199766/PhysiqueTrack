@@ -1,0 +1,11 @@
+"frameHint" = "Mueve o cambia el tamaño de la foto posterior solo para esta comparación.";
+"frameSize" = "Tamaño";
+"frameHorizontal" = "Izquierda / derecha";
+"frameVertical" = "Arriba / abajo";
+"frameReset" = "Restablecer ajuste automático";
+"frameAdjust" = "Ajustar encuadre";
+"cueHold" = "Coincide. No te muevas.";
+"cueSearching" = "Buscando coincidencia…";
+"cuePress" = "Pulsa el disparador para empezar";
+"cueTest" = "Probar sonido";
+"cueFailed" = "No se pudo reproducir el aviso. Revisa la salida de audio.";

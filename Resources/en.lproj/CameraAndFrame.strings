@@ -1,0 +1,11 @@
+"frameHint" = "Move or resize the After photo for this comparison only.";
+"frameSize" = "Size";
+"frameHorizontal" = "Left / right";
+"frameVertical" = "Up / down";
+"frameReset" = "Reset to automatic";
+"frameAdjust" = "Adjust framing";
+"cueHold" = "Matched. Hold still.";
+"cueSearching" = "Looking for a match…";
+"cuePress" = "Press the shutter to start";
+"cueTest" = "Test sound";
+"cueFailed" = "Cue unavailable. Check audio output.";
