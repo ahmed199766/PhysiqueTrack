@@ -3,7 +3,13 @@ workflows:
   ios-testflight:
     name: PhysiqueTrack TestFlight
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 40
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'ci/physiquetrack-1.2-testflight-f0ce719'
+          include: true
 
     integrations:
       app_store_connect: Codemagic
@@ -15,6 +21,8 @@ workflows:
         bundle_identifier: comphysiquetrackapp
 
     scripts:
+      - name: Verify commercial candidate on the iPhone simulator
+        script: bash ci/validate-commercial.sh
       - name: Generate Xcode project
         script: |
           set -e
