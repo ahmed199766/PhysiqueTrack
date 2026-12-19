@@ -18,6 +18,9 @@ struct CompareView: View {
     private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
 
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var pro: ProAccess
+    @State private var showsAdvanced = false
+    @State private var showsPro = false
 
     @State private var selectedAngle: PhotoAngle = .front
     @State private var compareMode: CompareMode = .sideBySide
@@ -84,6 +87,17 @@ struct CompareView: View {
                         if let before = beforeEntry, let after = afterEntry {
                             deltaSummaryBar(before: before, after: after)
                             BodyMeasurementSummary(entry: after, before: before)
+                            if before.id != after.id {
+                                Button {
+                                    if pro.unlocked { showsAdvanced = true } else { showsPro = true }
+                                } label: {
+                                    Label { Text("advancedCompare", tableName: "CommercialProgress") } icon: {
+                                        Image(systemName: pro.unlocked ? "slider.horizontal.3" : "lock")
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.bordered)
+                            }
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
@@ -103,6 +117,14 @@ struct CompareView: View {
                 .padding()
             }
             .navigationTitle("المقارنة")
+            .sheet(isPresented: $showsAdvanced) {
+                if let before = beforeEntry, let after = afterEntry {
+                    NavigationStack {
+                        AdvancedCompareView(before: before, after: after, initialAngle: selectedAngle, initiallyMirrored: mirrorAfter)
+                    }
+                }
+            }
+            .sheet(isPresented: $showsPro) { NavigationStack { ProPaywall() } }
             .onAppear(perform: syncDefaultSelection)
             .onChange(of: beforeEntry?.id) { _ in mirrorAfter = false }
             .onChange(of: afterEntry?.id) { _ in mirrorAfter = false }
@@ -179,7 +201,7 @@ struct CompareView: View {
                     .foregroundColor(.secondary)
                 Text(sign + weightUnit.formatted(weightDiff))
                     .font(.headline.monospacedDigit())
-                    .foregroundColor(weightDiff <= 0 ? .green : .orange)
+                    .foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity)
 
@@ -290,12 +312,23 @@ struct CompareView: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        guard w > 0 else { return }
                         sliderPosition = max(0.05, min(0.95, value.location.x / w))
                     }
             )
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: 440)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("basicSlider", tableName: "CommercialProgress"))
+        .accessibilityValue(Text(Double(sliderPosition).formatted(.percent.precision(.fractionLength(0)))))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: sliderPosition = min(0.95, sliderPosition + 0.05)
+            case .decrement: sliderPosition = max(0.05, sliderPosition - 0.05)
+            @unknown default: break
+            }
+        }
     }
 }
 
