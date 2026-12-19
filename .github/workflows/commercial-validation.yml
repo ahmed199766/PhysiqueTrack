@@ -1,0 +1,39 @@
+name: PhysiqueTrack 1.2 simulator QA
+on:
+  push:
+    branches: [feature/physiquetrack-1.2-commercial]
+    paths:
+      - .github/workflows/commercial-validation.yml
+      - Sources/**
+      - Resources/**
+      - Tests/**
+      - UITests/**
+      - ci/validate-commercial.sh
+      - project.yml
+permissions:
+  contents: read
+concurrency:
+  group: commercial-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+      - name: Run unsigned simulator tests
+        run: bash ci/validate-commercial.sh
+      - name: Save logs and test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhysiqueTrack-1.2-simulator-QA
+          path: |
+            qa-output/xcodebuild.log
+            qa-output/screenshots/
+          retention-days: 7
+          if-no-files-found: warn
