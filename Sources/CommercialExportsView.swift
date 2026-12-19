@@ -289,6 +289,7 @@ struct CommercialExportsView: View {
         } : [], notes: entries.filter { noteIDs.contains($0.id) }.map {
             "\($0.date.formatted(date: .abbreviated, time: .omitted))\n\($0.notes)"
         }, rtl: rtl)
+        let alignSide = angle == .side
         let chosen = format
         let rightToLeft = rtl
         let token = UUID()
@@ -304,7 +305,7 @@ struct CommercialExportsView: View {
                         }
                     }
                 case .comparison:
-                    return try CommercialRenderer.comparison(shots: sources, options: jpg, rtl: rightToLeft)
+                    return try CommercialRenderer.comparison(shots: sources, options: jpg, rtl: rightToLeft, alignSide: alignSide)
                 case .report:
                     return try CommercialRenderer.report(shots: sources, options: pdf)
                 }

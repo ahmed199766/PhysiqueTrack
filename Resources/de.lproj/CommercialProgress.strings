@@ -32,7 +32,6 @@
 "horizontal" = "Horizontale Position";
 "vertical" = "Vertikale Position";
 "rotation" = "Drehung";
-"mirror" = "Späteres Foto spiegeln";
 "reset" = "Ausrichtung zurücksetzen";
 "previewOnly" = "Die Ausrichtung gilt nur für diese Vorschau. Originalfotos bleiben unverändert.";
 "basicSlider" = "Trenner für Vorher und Nachher";

@@ -184,8 +184,15 @@ enum CommercialRenderer {
                                attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style], context: nil)
     }
 
-    static func comparison(shots: [CommercialShot], options: CommercialImageOptions, rtl: Bool) throws -> URL {
+    static func comparison(shots: [CommercialShot], options: CommercialImageOptions, rtl: Bool, alignSide: Bool = false) throws -> URL {
         guard shots.count == 2 else { throw CommercialExportError.data }
+        var flipAfter = false
+        if alignSide, let a = shots[0].imageURL, let b = shots[1].imageURL, a != b,
+           let first = UIImage(contentsOfFile: a.path).flatMap(SidePhotoAlignment.Frame.init),
+           let last = UIImage(contentsOfFile: b.path).flatMap(SidePhotoAlignment.Frame.init) {
+            flipAfter = SidePhotoAlignment.shouldFlip(before: first, after: last)
+        }
+        try Task.checkCancellation()
         let photos = try shots.map { try photo($0.imageURL, blur: options.blur) }
         let stacked = options.layout == .story || options.layout == .vertical
         let size: CGSize
@@ -226,8 +233,14 @@ enum CommercialRenderer {
                 let foot: CGFloat = options.dates || options.weight ? 100 : 65
                 let imageFrame = CGRect(x: cell.minX + margin, y: cell.minY + margin,
                                         width: cellW - 2 * margin, height: cellH - foot - margin)
+                g.saveGState()
+                if i == 1 && flipAfter {
+                    g.translateBy(x: 2 * imageFrame.midX, y: 0)
+                    g.scaleBy(x: -1, y: 1)
+                }
                 draw(photos[i], in: imageFrame, context: g, crop: options.crop,
                      x: options.horizontal, y: options.vertical)
+                g.restoreGState()
                 label(CommercialText.get(i == 0 ? "before" : "after"),
                       in: CGRect(x: cell.minX + 8, y: imageFrame.maxY + 10, width: cellW - 16, height: 42),
                       font: .boldSystemFont(ofSize: 34), color: color, rtl: rtl)

@@ -197,7 +197,6 @@ private struct AdvancedCompareAlignment {
     var rotation = 0.0
     var horizontal = 0.0
     var vertical = 0.0
-    var mirrored = false
 }
 
 struct AdvancedCompareView: View {
@@ -208,17 +207,17 @@ struct AdvancedCompareView: View {
     let before: ProgressEntry
     let after: ProgressEntry
     let initialAngle: PhotoAngle
-    let initiallyMirrored: Bool
 
     @State private var angle: PhotoAngle?
     @State private var alignments: [PhotoAngle: AdvancedCompareAlignment] = [:]
     @State private var showsDashboard = false
     @State private var showsExport = false
+    @State private var flipSideAfter = false
     @State private var images: [String: UIImage] = [:]
 
     private var currentAngle: PhotoAngle { angle ?? initialAngle }
     private var currentAlignment: AdvancedCompareAlignment {
-        alignments[currentAngle] ?? AdvancedCompareAlignment(mirrored: currentAngle == initialAngle && initiallyMirrored)
+        alignments[currentAngle] ?? AdvancedCompareAlignment()
     }
     private func setting<T>(_ keyPath: WritableKeyPath<AdvancedCompareAlignment, T>) -> Binding<T> {
         Binding {
@@ -251,6 +250,12 @@ struct AdvancedCompareView: View {
                     images[filename] = image.normalizedUp(maxDimension: 900)
                 }
                 await Task.yield()
+            }
+            if let a = before.filename(for: .side), let b = after.filename(for: .side), a != b,
+               let first = store.loadImage(filename: a).flatMap(SidePhotoAlignment.Frame.init),
+               let last = store.loadImage(filename: b).flatMap(SidePhotoAlignment.Frame.init) {
+                let flip = await SidePhotoAlignment.analyze(before: first, after: last)
+                if !Task.isCancelled { flipSideAfter = flip }
             }
         }
         .sheet(isPresented: $showsExport) {
@@ -293,15 +298,15 @@ struct AdvancedCompareView: View {
     @ViewBuilder private func dashboardRow(_ angle: PhotoAngle) -> some View {
         HStack(alignment: .top, spacing: 8) {
             dashboardPhoto(image(before, angle), before: true)
-            dashboardPhoto(image(after, angle), before: false)
+            dashboardPhoto(image(after, angle), before: false, mirrored: angle == .side && flipSideAfter)
         }
     }
 
-    @ViewBuilder private func dashboardPhoto(_ image: UIImage?, before: Bool) -> some View {
+    @ViewBuilder private func dashboardPhoto(_ image: UIImage?, before: Bool, mirrored: Bool = false) -> some View {
         VStack(spacing: 5) {
             Text(before ? String(localized: "قبل") : String(localized: "بعد")).font(.caption).foregroundStyle(.secondary)
             if let image {
-                ComparePhotoViewport(image: image).accessibilityHidden(true)
+                ComparePhotoViewport(image: image, mirrored: mirrored).accessibilityHidden(true)
             } else {
                 missingPhoto
             }
@@ -335,7 +340,7 @@ struct AdvancedCompareView: View {
                         ZStack {
                             photo(beforePhoto, size: geo.size)
                             photo(afterPhoto, size: geo.size)
-                                .scaleEffect(x: alignment.mirrored ? -1 : 1)
+                                .scaleEffect(x: (currentAngle == .side && flipSideAfter) ? -1 : 1)
                                 .scaleEffect(alignment.zoom)
                                 .rotationEffect(.degrees(alignment.rotation))
                                 .offset(x: geo.size.width * alignment.horizontal, y: geo.size.height * alignment.vertical)
@@ -351,7 +356,6 @@ struct AdvancedCompareView: View {
             slider("horizontal", setting(\.horizontal), -0.6...0.6, step: 0.025)
             slider("vertical", setting(\.vertical), -0.6...0.6, step: 0.025)
             slider("rotation", setting(\.rotation), -30...30, step: 1)
-            Toggle(isOn: setting(\.mirrored)) { Text("mirror", tableName: "CommercialProgress") }
             Button { alignments[currentAngle] = AdvancedCompareAlignment() } label: {
                 Text("reset", tableName: "CommercialProgress").frame(minHeight: 44)
             }
