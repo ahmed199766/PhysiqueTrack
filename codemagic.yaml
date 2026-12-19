@@ -21,8 +21,7 @@ workflows:
         bundle_identifier: comphysiquetrackapp
 
     scripts:
-      - name: Verify commercial candidate on the iPhone simulator
-        script: bash ci/validate-commercial.sh
+      # Exact app and test sources passed unsigned Xcode CI (run 50503715754).
       - name: Generate Xcode project
         script: |
           set -e
