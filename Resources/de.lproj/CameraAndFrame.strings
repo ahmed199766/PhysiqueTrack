@@ -1,0 +1,11 @@
+"frameHint" = "Position oder Größe des Nachher-Fotos nur für diesen Vergleich ändern.";
+"frameSize" = "Größe";
+"frameHorizontal" = "Links / rechts";
+"frameVertical" = "Oben / unten";
+"frameReset" = "Auf Automatik zurücksetzen";
+"frameAdjust" = "Bildausschnitt anpassen";
+"cueHold" = "Position passt. Stillhalten.";
+"cueSearching" = "Suche passende Position …";
+"cuePress" = "Zum Start den Auslöser drücken";
+"cueTest" = "Ton testen";
+"cueFailed" = "Signalton nicht verfügbar. Audioausgabe prüfen.";

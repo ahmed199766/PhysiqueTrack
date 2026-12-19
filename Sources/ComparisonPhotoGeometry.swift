@@ -126,3 +126,16 @@ struct ComparisonPhotoGeometry: Equatable, Sendable {
                     hip: hip, leftElbow: point(.leftElbow), rightElbow: point(.rightElbow))
     }
 }
+
+
+struct ComparisonFramingAdjustment: Equatable {
+    var zoom: Double = 1
+    var x: Double = 0
+    var y: Double = 0
+
+    func applying(to auto: ComparisonPhotoGeometry) -> ComparisonPhotoGeometry {
+        let z = CGFloat(min(2, max(0.5, zoom)))
+        return ComparisonPhotoGeometry(mirrored: auto.mirrored, scale: auto.scale * z,
+                                       x: auto.x * z + CGFloat(x), y: auto.y * z + CGFloat(y))
+    }
+}
