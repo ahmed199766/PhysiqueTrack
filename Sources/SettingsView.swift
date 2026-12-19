@@ -5,7 +5,6 @@ import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var store: DataStore
-    @EnvironmentObject private var pro: ProAccess
     @State private var showingPro = false
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
@@ -20,6 +19,11 @@ struct SettingsView: View {
                 Section("PhysiqueTrack Pro") {
                     Button { showingPro = true } label: {
                         Label { Text("settings.pro", tableName: "Commercial") } icon: { Image(systemName: "sparkles") }
+                    }
+                    NavigationLink {
+                        CommercialExportsView()
+                    } label: {
+                        Label { Text("settings.exports", tableName: "Commercial") } icon: { Image(systemName: "square.and.arrow.up") }
                     }
                 }
 

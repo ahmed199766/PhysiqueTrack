@@ -15,3 +15,4 @@
 "settings.pro" = "Explore Pro";
 "privacy.processing" = "Video, photo, and report creation happen on this device. Files are shared only when you choose to share them.";
 "privacy.purchases" = "Apple handles payments and purchase restoration. PhysiqueTrack does not receive your payment details.";
+"settings.exports" = "Pro exports";

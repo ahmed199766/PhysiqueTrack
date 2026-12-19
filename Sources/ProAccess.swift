@@ -23,7 +23,10 @@ final class ProAccess: ObservableObject {
             for await update in Transaction.updates {
                 guard let self, case .verified(let transaction) = update,
                       let plan = ProPlan(rawValue: transaction.productID) else { continue }
-                if self.pendingPlan == plan { self.pendingPlan = nil }
+                if self.pendingPlan == plan {
+                    self.pendingPlan = nil
+                    self.notice = nil
+                }
                 await self.refreshEntitlement()
                 await transaction.finish()
             }
@@ -66,7 +69,12 @@ final class ProAccess: ObservableObject {
     }
 
     func allowsPurchase(_ plan: ProPlan) -> Bool {
-        !busy && !loading && pendingPlan == nil && entitlement.allowsPurchase(plan)
+        !busy && !loading && !blockedByPending(plan) && entitlement.allowsPurchase(plan)
+    }
+
+    private func blockedByPending(_ plan: ProPlan) -> Bool {
+        guard let pendingPlan else { return false }
+        return pendingPlan == plan || (pendingPlan.isSubscription && plan.isSubscription)
     }
 
     func loadProducts() async {
@@ -96,7 +104,7 @@ final class ProAccess: ObservableObject {
         notice = nil
         defer { busy = false }
         await refreshEntitlement()
-        guard entitlement.allowsPurchase(plan), pendingPlan == nil else { return }
+        guard entitlement.allowsPurchase(plan), !blockedByPending(plan) else { return }
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
@@ -129,7 +137,11 @@ final class ProAccess: ObservableObject {
         do {
             try await AppStore.sync()
             await refreshEntitlement()
-            if !unlocked && pendingPlan == nil { notice = String(localized: "ما لقينا شراء Pro لهذا الحساب.") }
+            if !unlocked {
+                notice = pendingPlan == nil
+                    ? String(localized: "ما لقينا شراء Pro لهذا الحساب.")
+                    : String(localized: "الشراء بانتظار الموافقة.")
+            }
         } catch {
             notice = String(localized: "تعذّرت استعادة المشتريات. حاول مرة ثانية.")
         }
