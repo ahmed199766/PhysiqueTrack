@@ -4,6 +4,7 @@ import StoreKit
 struct ProPaywall: View {
     @EnvironmentObject private var pro: ProAccess
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmedLifetime: Product?
 
     private static let subscriptionsURL = URL(string: "https://apps.apple.com/account/subscriptions")!
@@ -13,6 +14,9 @@ struct ProPaywall: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                if !typeSize.isAccessibilitySize {
+                    ProFeaturePreviews()
+                }
 
                 if pro.unlocked {
                     Label("Pro مفعّل", systemImage: "checkmark.seal.fill")
@@ -46,6 +50,10 @@ struct ProPaywall: View {
                 if pro.hasCurrentSubscription {
                     Text("lifetime.disclosure", tableName: "Commercial")
                         .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                if typeSize.isAccessibilitySize {
+                    ProFeaturePreviews()
                 }
 
                 VStack(alignment: .leading, spacing: 14) {
@@ -88,25 +96,15 @@ struct ProPaywall: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.largeTitle).foregroundStyle(Color.accentColor).accessibilityHidden(true)
-            Text("paywall.title", tableName: "Commercial").font(.largeTitle.bold())
-            Text("paywall.free", tableName: "Commercial").foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 9) {
-                feature("preview.video", icon: "film")
-                feature("preview.report", icon: "doc.richtext")
-                feature("preview.photo", icon: "rectangle.split.2x1")
-                feature("preview.analytics", icon: "chart.xyaxis.line")
-            }
-            .font(.subheadline)
+            Text("paywall.title", tableName: "Commercial").font(.title2.bold())
+            Text("paywall.free", tableName: "Commercial")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
+        .padding(14)
         .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 24))
-    }
-
-    private func feature(_ title: LocalizedStringKey, icon: String) -> some View {
-        Label { Text(title, tableName: "Commercial") } icon: { Image(systemName: icon) }
     }
 
     private func planButton(_ product: Product, plan: ProPlan) -> some View {
