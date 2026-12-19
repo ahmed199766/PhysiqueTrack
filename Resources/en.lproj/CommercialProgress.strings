@@ -32,7 +32,6 @@
 "horizontal" = "Horizontal position";
 "vertical" = "Vertical position";
 "rotation" = "Rotation";
-"mirror" = "Mirror the later photo";
 "reset" = "Reset alignment";
 "previewOnly" = "Alignment is for this preview only. Original photos stay unchanged.";
 "basicSlider" = "Before and after divider";

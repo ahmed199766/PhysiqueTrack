@@ -27,7 +27,24 @@ struct CompareView: View {
     @State private var beforeEntryId: UUID?
     @State private var afterEntryId: UUID?
     @State private var sliderPosition: CGFloat = 0.5
-    @State private var mirrorAfter = false
+    @State private var completedSidePair: SidePair?
+    @State private var automaticallyFlipped = false
+
+    private struct SidePair: Equatable {
+        let before: String
+        let after: String
+    }
+
+    private var sidePair: SidePair? {
+        guard selectedAngle == .side,
+              let before = beforeEntry?.filename(for: .side),
+              let after = afterEntry?.filename(for: .side), before != after else { return nil }
+        return SidePair(before: before, after: after)
+    }
+
+    private var flipAfterForDisplay: Bool {
+        sidePair != nil && completedSidePair == sidePair && automaticallyFlipped
+    }
 
     private var entriesWithAngle: [ProgressEntry] {
         store.sortedChronological.filter { $0.filename(for: selectedAngle) != nil }
@@ -59,7 +76,6 @@ struct CompareView: View {
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: selectedAngle) { _ in
-                        mirrorAfter = false
                         syncDefaultSelection()
                     }
 
@@ -101,10 +117,6 @@ struct CompareView: View {
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
-                                if selectedAngle == .side && before.id != after.id {
-                                    Toggle("عكس صورة بعد", isOn: $mirrorAfter)
-                                }
-
                                 if compareMode == .sideBySide {
                                     sideBySideView(before: before, beforeImg: beforeImg, after: after, afterImg: afterImg)
                                 } else {
@@ -120,14 +132,21 @@ struct CompareView: View {
             .sheet(isPresented: $showsAdvanced) {
                 if let before = beforeEntry, let after = afterEntry {
                     NavigationStack {
-                        AdvancedCompareView(before: before, after: after, initialAngle: selectedAngle, initiallyMirrored: mirrorAfter)
+                        AdvancedCompareView(before: before, after: after, initialAngle: selectedAngle)
                     }
                 }
             }
             .sheet(isPresented: $showsPro) { NavigationStack { ProPaywall() } }
             .onAppear(perform: syncDefaultSelection)
-            .onChange(of: beforeEntry?.id) { _ in mirrorAfter = false }
-            .onChange(of: afterEntry?.id) { _ in mirrorAfter = false }
+            .task(id: sidePair) { [pair = sidePair] in
+                guard let pair, completedSidePair != pair,
+                      let before = store.loadImage(filename: pair.before).flatMap(SidePhotoAlignment.Frame.init),
+                      let after = store.loadImage(filename: pair.after).flatMap(SidePhotoAlignment.Frame.init) else { return }
+                let flip = await SidePhotoAlignment.analyze(before: before, after: after)
+                guard !Task.isCancelled else { return }
+                automaticallyFlipped = flip
+                completedSidePair = pair
+            }
 
         }
     }
@@ -230,7 +249,7 @@ struct CompareView: View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 ComparePhotoViewport(image: beforeImg)
-                ComparePhotoViewport(image: afterImg, mirrored: mirrorAfter)
+                ComparePhotoViewport(image: afterImg, mirrored: flipAfterForDisplay)
             }
             HStack(spacing: 8) {
                 Text(String(localized: "قبل") + " • " + weightUnit.formatted(before.weightKg))
@@ -256,7 +275,7 @@ struct CompareView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: w, height: h)
-                    .scaleEffect(x: mirrorAfter ? -1 : 1, y: 1)
+                    .scaleEffect(x: flipAfterForDisplay ? -1 : 1, y: 1)
                     .clipped()
 
                 Image(uiImage: beforeImg)

@@ -32,7 +32,6 @@
 "horizontal" = "水平位置";
 "vertical" = "垂直位置";
 "rotation" = "旋转";
-"mirror" = "镜像较新的照片";
 "reset" = "重置对齐";
 "previewOnly" = "对齐仅用于此预览。原始照片保持不变。";
 "basicSlider" = "前后对比分隔线";

@@ -32,7 +32,6 @@
 "horizontal" = "Posición horizontal";
 "vertical" = "Posición vertical";
 "rotation" = "Rotación";
-"mirror" = "Reflejar la foto más reciente";
 "reset" = "Restablecer la alineación";
 "previewOnly" = "La alineación solo afecta a esta vista previa. Las fotos originales no cambian.";
 "basicSlider" = "Separador de antes y después";
