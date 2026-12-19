@@ -5,6 +5,8 @@ import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var pro: ProAccess
+    @State private var showingPro = false
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
     @AppStorage("bodyMeasurementUnit") private var measurementUnit = BodyMeasurementUnit.cm.rawValue
@@ -15,6 +17,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("PhysiqueTrack Pro") {
+                    Button { showingPro = true } label: {
+                        Label { Text("settings.pro", tableName: "Commercial") } icon: { Image(systemName: "sparkles") }
+                    }
+                }
+
                 Section("الخصوصية والأمان") {
                     Toggle(isOn: Binding(get: { appLockEnabled }, set: { enabled in
                         if enabled && !LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
@@ -81,6 +89,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("الإعدادات")
+            .sheet(isPresented: $showingPro) { NavigationStack { ProPaywall() } }
             .alert("PhysiqueTrack", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }

@@ -4,6 +4,7 @@ import LocalAuthentication
 @main
 struct PhysiqueTrackApp: App {
     @StateObject private var store = DataStore()
+    @StateObject private var pro = ProAccess()
     @AppStorage("appLockEnabled") private var appLockEnabled: Bool = false
     @AppStorage("appTheme") private var appThemeRaw: String = AppThemeOption.dark.rawValue
     @Environment(\.scenePhase) private var scenePhase
@@ -25,6 +26,7 @@ struct PhysiqueTrackApp: App {
                 if !appLockEnabled || isUnlocked {
                     MainTabView()
                         .environmentObject(store)
+                        .environmentObject(pro)
                         .overlay {
                             if appLockEnabled && scenePhase != .active {
                                 Color.black.ignoresSafeArea()
@@ -35,12 +37,14 @@ struct PhysiqueTrackApp: App {
                 }
             }
             .preferredColorScheme(preferredScheme)
+            .task { await pro.refreshEntitlement() }
             .onAppear {
                 if appLockEnabled && !isUnlocked {
                     authenticate()
                 }
             }
             .onChange(of: scenePhase) { phase in
+                if phase == .active { Task { await pro.refreshEntitlement() } }
                 if phase == .background && appLockEnabled {
                     isUnlocked = false
                 } else if phase == .active && appLockEnabled && !isUnlocked {
