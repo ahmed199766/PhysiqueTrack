@@ -212,7 +212,7 @@ struct AdvancedCompareView: View {
     @State private var alignments: [PhotoAngle: AdvancedCompareAlignment] = [:]
     @State private var showsDashboard = false
     @State private var showsExport = false
-    @State private var flipSideAfter = false
+    @State private var geometries: [PhotoAngle: ComparisonPhotoGeometry] = [:]
     @State private var images: [String: UIImage] = [:]
 
     private var currentAngle: PhotoAngle { angle ?? initialAngle }
@@ -251,11 +251,16 @@ struct AdvancedCompareView: View {
                 }
                 await Task.yield()
             }
-            if let a = before.filename(for: .side), let b = after.filename(for: .side), a != b,
-               let first = store.loadImage(filename: a).flatMap(SidePhotoAlignment.Frame.init),
-               let last = store.loadImage(filename: b).flatMap(SidePhotoAlignment.Frame.init) {
-                let flip = await SidePhotoAlignment.analyze(before: first, after: last)
-                if !Task.isCancelled { flipSideAfter = flip }
+            let angles = [initialAngle] + PhotoAngle.allCases.filter { $0 != initialAngle }
+            for candidate in angles {
+                guard !Task.isCancelled else { return }
+                if let a = before.filename(for: candidate), let b = after.filename(for: candidate), a != b,
+                   let first = store.loadImage(filename: a).flatMap(SidePhotoAlignment.Frame.init),
+                   let last = store.loadImage(filename: b).flatMap(SidePhotoAlignment.Frame.init) {
+                    let result = await ComparisonPhotoGeometry.analyze(before: first, after: last, side: candidate == .side)
+                    guard !Task.isCancelled else { return }
+                    geometries[candidate] = result
+                }
             }
         }
         .sheet(isPresented: $showsExport) {
@@ -298,15 +303,15 @@ struct AdvancedCompareView: View {
     @ViewBuilder private func dashboardRow(_ angle: PhotoAngle) -> some View {
         HStack(alignment: .top, spacing: 8) {
             dashboardPhoto(image(before, angle), before: true)
-            dashboardPhoto(image(after, angle), before: false, mirrored: angle == .side && flipSideAfter)
+            dashboardPhoto(image(after, angle), before: false, geometry: geometries[angle] ?? ComparisonPhotoGeometry())
         }
     }
 
-    @ViewBuilder private func dashboardPhoto(_ image: UIImage?, before: Bool, mirrored: Bool = false) -> some View {
+    @ViewBuilder private func dashboardPhoto(_ image: UIImage?, before: Bool, geometry: ComparisonPhotoGeometry = ComparisonPhotoGeometry()) -> some View {
         VStack(spacing: 5) {
             Text(before ? String(localized: "قبل") : String(localized: "بعد")).font(.caption).foregroundStyle(.secondary)
             if let image {
-                ComparePhotoViewport(image: image, mirrored: mirrored).accessibilityHidden(true)
+                ComparePhotoViewport(image: image, geometry: geometry).accessibilityHidden(true)
             } else {
                 missingPhoto
             }
@@ -338,9 +343,9 @@ struct AdvancedCompareView: View {
                 .overlay {
                     GeometryReader { geo in
                         ZStack {
-                            photo(beforePhoto, size: geo.size)
-                            photo(afterPhoto, size: geo.size)
-                                .scaleEffect(x: (currentAngle == .side && flipSideAfter) ? -1 : 1)
+                            ComparePhotoLayer(image: beforePhoto, size: geo.size)
+                            ComparePhotoLayer(image: afterPhoto, size: geo.size,
+                                              geometry: geometries[currentAngle] ?? ComparisonPhotoGeometry())
                                 .scaleEffect(alignment.zoom)
                                 .rotationEffect(.degrees(alignment.rotation))
                                 .offset(x: geo.size.width * alignment.horizontal, y: geo.size.height * alignment.vertical)
@@ -364,10 +369,6 @@ struct AdvancedCompareView: View {
         } else {
             missingPhoto
         }
-    }
-
-    private func photo(_ image: UIImage, size: CGSize) -> some View {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
     }
 
     private func slider(_ key: LocalizedStringKey, _ binding: Binding<Double>, _ range: ClosedRange<Double>, step: Double) -> some View {
