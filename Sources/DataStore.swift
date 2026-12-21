@@ -32,20 +32,27 @@ final class DataStore: ObservableObject {
     }
 
     func loadEntries() {
-        if !fileManager.fileExists(atPath: entriesFileURL.path) {
-            entries = []
-            storageReady = true
-            return
-        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let data = try? Data(contentsOf: entriesFileURL),
-              let decoded = try? decoder.decode([ProgressEntry].self, from: data) else {
+        do {
+            let data = try Data(contentsOf: entriesFileURL)
+            let decoded = try decoder.decode([ProgressEntry].self, from: data)
+            entries = decoded.sorted { $0.date > $1.date }
+            storageReady = true
+        } catch CocoaError.fileReadNoSuchFile {
+            entries = []
+            storageReady = true
+        } catch {
+            // Locked or unreadable data is not an empty database; never overwrite it.
             storageReady = false
-            return
         }
-        entries = decoded.sorted { $0.date > $1.date }
-        storageReady = true
+    }
+
+    func retryProtectedStorageIfNeeded() {
+        guard !storageReady, UIApplication.shared.isProtectedDataAvailable else { return }
+        ensurePhotosDirectory()
+        loadEntries()
+        protectLocalData()
     }
 
     private func persistEntries(_ staged: [ProgressEntry]) throws {
@@ -244,11 +251,12 @@ final class DataStore: ObservableObject {
 
         guard payload.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
         var staged = entries
+        var seen = Set(entries.map(\.id))
         var written: [URL] = []
         var importedCount = 0
         do {
             for var entry in payload.entries {
-                if staged.contains(where: { $0.id == entry.id }) { continue }
+                if !seen.insert(entry.id).inserted { continue }
                 guard entry.weightKg.isFinite, entry.weightKg > 0,
                       (entry.bodyFatPercent.map({ $0.isFinite && (0...100).contains($0) }) ?? true),
                       (entry.measurementsCm?.values.allSatisfy({ $0.isFinite && $0 > 0 && $0 <= 500 }) ?? true) else {

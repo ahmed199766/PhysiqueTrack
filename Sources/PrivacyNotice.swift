@@ -12,6 +12,8 @@ struct PrivacyNotice: View {
                 Text("النسخ التلقائية تبقى على الجهاز. النسخ اليدوية الجديدة مشفرة بعبارة مرور. لا تحفظ معلومات الصحة الشخصية على iCloud.")
                 Text("App lock", tableName: "FreePrivacy").font(.headline)
                 Text("Your iPhone manages Face ID or your passcode. PhysiqueTrack only receives the authentication result.", tableName: "FreePrivacy")
+                Text("privacy.processing", tableName: "Commercial")
+                Text("privacy.purchases", tableName: "Commercial")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()

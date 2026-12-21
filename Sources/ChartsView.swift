@@ -3,6 +3,9 @@ import Charts
 
 struct ChartsView: View {
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var pro: ProAccess
+    @State private var showsInsights = false
+    @State private var showsPro = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var weightColor: Color { colorScheme == .dark ? .accentColor : Color(red: 0.02, green: 0.40, blue: 0.29) }
@@ -39,6 +42,15 @@ struct ChartsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    Button {
+                        if pro.unlocked { showsInsights = true } else { showsPro = true }
+                    } label: {
+                        Label { Text("insights", tableName: "CommercialProgress") } icon: {
+                            Image(systemName: pro.unlocked ? "chart.bar.xaxis" : "lock")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
                     if chronological.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "chart.xyaxis.line")
@@ -58,6 +70,8 @@ struct ChartsView: View {
                 .padding()
             }
             .navigationTitle("الرسم البياني")
+            .sheet(isPresented: $showsInsights) { NavigationStack { AdvancedAnalyticsView() } }
+            .sheet(isPresented: $showsPro) { NavigationStack { ProPaywall() } }
 
         }
     }

@@ -18,13 +18,37 @@ struct CompareView: View {
     private var weightUnit: WeightUnit { WeightUnit(rawValue: weightUnitRaw) ?? .kg }
 
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var pro: ProAccess
+    @State private var showsAdvanced = false
+    @State private var showsPro = false
 
     @State private var selectedAngle: PhotoAngle = .front
     @State private var compareMode: CompareMode = .sideBySide
     @State private var beforeEntryId: UUID?
     @State private var afterEntryId: UUID?
     @State private var sliderPosition: CGFloat = 0.5
-    @State private var mirrorAfter = false
+    @State private var completedPair: PhotoPair?
+    @State private var automaticGeometry = ComparisonPhotoGeometry()
+    @State private var framingByPair: [PhotoPair: ComparisonFramingAdjustment] = [:]
+    @State private var showsFraming = false
+
+    private struct PhotoPair: Hashable {
+        let before: String
+        let after: String
+        let angle: PhotoAngle
+    }
+
+    private var photoPair: PhotoPair? {
+        guard let before = beforeEntry?.filename(for: selectedAngle),
+              let after = afterEntry?.filename(for: selectedAngle), before != after else { return nil }
+        return PhotoPair(before: before, after: after, angle: selectedAngle)
+    }
+
+    private var displayGeometry: ComparisonPhotoGeometry {
+        guard let pair = photoPair else { return ComparisonPhotoGeometry() }
+        let automatic = completedPair == pair ? automaticGeometry : ComparisonPhotoGeometry()
+        return framingByPair[pair]?.applying(to: automatic) ?? automatic
+    }
 
     private var entriesWithAngle: [ProgressEntry] {
         store.sortedChronological.filter { $0.filename(for: selectedAngle) != nil }
@@ -56,7 +80,6 @@ struct CompareView: View {
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: selectedAngle) { _ in
-                        mirrorAfter = false
                         syncDefaultSelection()
                     }
 
@@ -84,13 +107,21 @@ struct CompareView: View {
                         if let before = beforeEntry, let after = afterEntry {
                             deltaSummaryBar(before: before, after: after)
                             BodyMeasurementSummary(entry: after, before: before)
+                            if before.id != after.id {
+                                Button {
+                                    if pro.unlocked { showsAdvanced = true } else { showsPro = true }
+                                } label: {
+                                    Label { Text("advancedCompare", tableName: "CommercialProgress") } icon: {
+                                        Image(systemName: pro.unlocked ? "slider.horizontal.3" : "lock")
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.bordered)
+                            }
 
                             if let beforeImg = store.loadImage(filename: before.filename(for: selectedAngle)),
                                let afterImg = store.loadImage(filename: after.filename(for: selectedAngle)) {
-                                if selectedAngle == .side && before.id != after.id {
-                                    Toggle("عكس صورة بعد", isOn: $mirrorAfter)
-                                }
-
+                                if let pair = photoPair { framingControls(pair) }
                                 if compareMode == .sideBySide {
                                     sideBySideView(before: before, beforeImg: beforeImg, after: after, afterImg: afterImg)
                                 } else {
@@ -103,10 +134,59 @@ struct CompareView: View {
                 .padding()
             }
             .navigationTitle("المقارنة")
+            .sheet(isPresented: $showsAdvanced) {
+                if let before = beforeEntry, let after = afterEntry {
+                    NavigationStack {
+                        AdvancedCompareView(before: before, after: after, initialAngle: selectedAngle)
+                    }
+                }
+            }
+            .sheet(isPresented: $showsPro) { NavigationStack { ProPaywall() } }
             .onAppear(perform: syncDefaultSelection)
-            .onChange(of: beforeEntry?.id) { _ in mirrorAfter = false }
-            .onChange(of: afterEntry?.id) { _ in mirrorAfter = false }
+            .onChange(of: photoPair) { _ in showsFraming = false }
+            .task(id: photoPair) { [pair = photoPair] in
+                guard let pair, completedPair != pair,
+                      let before = store.loadImage(filename: pair.before).flatMap(SidePhotoAlignment.Frame.init),
+                      let after = store.loadImage(filename: pair.after).flatMap(SidePhotoAlignment.Frame.init) else { return }
+                let geometry = await ComparisonPhotoGeometry.analyze(before: before, after: after, side: pair.angle == .side)
+                guard !Task.isCancelled else { return }
+                automaticGeometry = geometry
+                completedPair = pair
+            }
 
+        }
+    }
+
+    private func framingControls(_ pair: PhotoPair) -> some View {
+        let adjustment = Binding<ComparisonFramingAdjustment> {
+            framingByPair[pair] ?? ComparisonFramingAdjustment()
+        } set: { framingByPair[pair] = $0 }
+        return DisclosureGroup(isExpanded: $showsFraming) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("frameHint", tableName: "CameraAndFrame").font(.caption).foregroundStyle(.secondary)
+                framingSlider("frameSize", value: adjustment.zoom, range: 0.5...2)
+                framingSlider("frameHorizontal", value: adjustment.x, range: -0.45...0.45)
+                framingSlider("frameVertical", value: adjustment.y, range: -0.45...0.45)
+                Button { framingByPair.removeValue(forKey: pair) } label: {
+                    Text("frameReset", tableName: "CameraAndFrame").frame(minHeight: 44)
+                }
+            }
+        } label: {
+            Label {
+                Text("frameAdjust", tableName: "CameraAndFrame")
+            } icon: { Image(systemName: "viewfinder") }
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func framingSlider(_ key: LocalizedStringKey, value: Binding<Double>,
+                               range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(key, tableName: "CameraAndFrame").font(.caption)
+            Slider(value: value, in: range, step: 0.01) { Text(key, tableName: "CameraAndFrame") }
+                .frame(minHeight: 44)
         }
     }
 
@@ -179,7 +259,7 @@ struct CompareView: View {
                     .foregroundColor(.secondary)
                 Text(sign + weightUnit.formatted(weightDiff))
                     .font(.headline.monospacedDigit())
-                    .foregroundColor(weightDiff <= 0 ? .green : .orange)
+                    .foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity)
 
@@ -208,7 +288,7 @@ struct CompareView: View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 ComparePhotoViewport(image: beforeImg)
-                ComparePhotoViewport(image: afterImg, mirrored: mirrorAfter)
+                ComparePhotoViewport(image: afterImg, geometry: displayGeometry)
             }
             HStack(spacing: 8) {
                 Text(String(localized: "قبل") + " • " + weightUnit.formatted(before.weightKg))
@@ -224,99 +304,120 @@ struct CompareView: View {
     }
 
     private func sliderCompareView(beforeImg: UIImage, afterImg: UIImage) -> some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let splitX = max(16, min(w - 16, w * sliderPosition))
+        Color.black
+            .aspectRatio(ComparisonPhotoGeometry.viewportAspect, contentMode: .fit)
+            .overlay {
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    let h = geo.size.height
+                    let splitX = max(16, min(w - 16, w * sliderPosition))
 
-            ZStack(alignment: .leading) {
-                Image(uiImage: afterImg)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: w, height: h)
-                    .scaleEffect(x: mirrorAfter ? -1 : 1, y: 1)
-                    .clipped()
+                    ZStack(alignment: .leading) {
+                        ComparePhotoLayer(image: afterImg, size: geo.size, geometry: displayGeometry)
 
-                Image(uiImage: beforeImg)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: w, height: h)
-                    .clipped()
-                    .mask(
-                        HStack(spacing: 0) {
-                            Rectangle().frame(width: splitX)
-                            Spacer(minLength: 0)
+                        ComparePhotoLayer(image: beforeImg, size: geo.size)
+                            .mask(
+                                HStack(spacing: 0) {
+                                    Rectangle().frame(width: splitX)
+                                    Spacer(minLength: 0)
+                                }
+                            )
+
+                        Rectangle()
+                            .fill(Color.white)
+                            .frame(width: 2.5, height: h)
+                            .offset(x: splitX - 1.25)
+
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 36, height: 36)
+                            .shadow(radius: 4)
+                            .overlay {
+                                Image(systemName: "arrow.left.and.right")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.black)
+                            }
+                            .offset(x: splitX - 18)
+
+                        VStack {
+                            HStack {
+                                Text("قبل")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(.black.opacity(0.6), in: Capsule())
+                                Spacer()
+                                Text("بعد")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Color.accentColor.opacity(0.85), in: Capsule())
+                            }
+                            .padding(12)
+                            Spacer()
                         }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard w > 0 else { return }
+                                sliderPosition = max(0.05, min(0.95, value.location.x / w))
+                            }
                     )
-
-                Rectangle()
-                    .fill(Color.white)
-                    .frame(width: 2.5, height: h)
-                    .offset(x: splitX - 1.25)
-
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 36, height: 36)
-                    .shadow(radius: 4)
-                    .overlay {
-                        Image(systemName: "arrow.left.and.right")
-                            .font(.caption.bold())
-                            .foregroundColor(.black)
-                    }
-                    .offset(x: splitX - 18)
-
-                VStack {
-                    HStack {
-                        Text("قبل")
-                            .font(.caption.bold())
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(.black.opacity(0.6), in: Capsule())
-                        Spacer()
-                        Text("بعد")
-                            .font(.caption.bold())
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(Color.accentColor.opacity(0.85), in: Capsule())
-                    }
-                    .padding(12)
-                    Spacer()
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        sliderPosition = max(0.05, min(0.95, value.location.x / w))
-                    }
-            )
-        }
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .environment(\.layoutDirection, .leftToRight)
-        .frame(height: 440)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("basicSlider", tableName: "CommercialProgress"))
+        .accessibilityValue(Text(Double(sliderPosition).formatted(.percent.precision(.fractionLength(0)))))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: sliderPosition = min(0.95, sliderPosition + 0.05)
+            case .decrement: sliderPosition = max(0.05, sliderPosition - 0.05)
+            @unknown default: break
+            }
+        }
     }
 }
 
 
 struct ComparePhotoViewport: View {
     let image: UIImage
-    var mirrored = false
+    var geometry = ComparisonPhotoGeometry()
 
     var body: some View {
         Color.black
-            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .aspectRatio(ComparisonPhotoGeometry.viewportAspect, contentMode: .fit)
             .overlay {
                 GeometryReader { geo in
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .scaleEffect(x: mirrored ? -1 : 1, y: 1)
-                        .clipped()
+                    ComparePhotoLayer(image: image, size: geo.size, geometry: geometry)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+struct ComparePhotoLayer: View {
+    let image: UIImage
+    let size: CGSize
+    var geometry = ComparisonPhotoGeometry()
+
+    var body: some View {
+        Color.black
+            .frame(width: size.width, height: size.height)
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .scaleEffect(x: geometry.mirrored ? -geometry.scale : geometry.scale, y: geometry.scale)
+                    .offset(x: geometry.x * size.width, y: geometry.y * size.height)
+            }
+            .clipped()
     }
 }

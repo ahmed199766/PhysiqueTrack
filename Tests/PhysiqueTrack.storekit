@@ -1,0 +1,90 @@
+{
+  "identifier": "24D1FF96",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "39.99",
+      "familyShareable": false,
+      "internalID": "1299",
+      "localizations": [
+        {
+          "description": "Unlock PhysiqueTrack Pro with a one-time purchase.",
+          "displayName": "Lifetime Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.physiquetrack.app.pro.lifetime",
+      "referenceName": "Lifetime Pro",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6842360625",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "PT_PRO_LOCAL",
+      "localizations": [
+        {
+          "description": "Commercial local test group",
+          "displayName": "PhysiqueTrack Pro",
+          "locale": "en_US"
+        }
+      ],
+      "name": "PhysiqueTrack Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1210",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock the same PhysiqueTrack Pro features.",
+              "displayName": "Monthly Pro",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.physiquetrack.app.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Pro",
+          "subscriptionGroupID": "PT_PRO_LOCAL",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1211",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock the same PhysiqueTrack Pro features.",
+              "displayName": "Yearly Pro",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.physiquetrack.app.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly Pro",
+          "subscriptionGroupID": "PT_PRO_LOCAL",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
